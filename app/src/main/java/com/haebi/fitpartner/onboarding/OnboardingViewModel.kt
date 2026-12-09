@@ -62,6 +62,12 @@ class OnboardingViewModel(private val auth: AuthGateway) : ViewModel() {
         // Verify input locally only. Never grant entitlement or start a trial.
         publish(issues, reviewed = issues.isEmpty())
     }
+    suspend fun demoCommunityToken():String? {
+        val before=mutable.value
+        if(!before.reviewed||before.stage!=OnboardingStage.REVIEW||!before.draft.consent.adultConfirmed||!before.draft.consent.termsAccepted)return null
+        val token=auth.demoIdentityToken()
+        return if(mutable.value===before)token else null
+    }
     fun signOut() {
         if (mutable.value.authenticating) return
         auth.signOut()

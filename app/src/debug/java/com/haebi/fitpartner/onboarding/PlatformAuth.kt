@@ -52,6 +52,18 @@ object PlatformAuth {
                 }
             }
         }
+        override suspend fun demoIdentityToken(): String? {
+            val user=auth.currentUser?:return null
+            if(user.email?.endsWith("@example.invalid")!=true)return null
+            return suspendCancellableCoroutine { continuation ->
+                user.getIdToken(false).addOnCompleteListener { task->
+                    if(continuation.isActive){
+                        if(task.isSuccessful&&auth.currentUser?.uid==user.uid)continuation.resume(task.result?.token)
+                        else continuation.resume(null)
+                    }
+                }
+            }
+        }
         override fun signOut() { if (configured) auth.signOut() }
     }
     private var configured = false
