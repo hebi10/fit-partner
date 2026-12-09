@@ -2,10 +2,16 @@
 import { InMemoryPolicy } from './policy.mjs';
 export const DEMO_PROJECT = 'demo-fit-partner-fp05';
 export function assertDemoEnvironment(env = process.env) {
+  // Firebase CLI supplies a JSON FIREBASE_CONFIG for demo projects. Reject paths, malformed JSON and any other project.
+  let cliConfig = null;
+  if (env.FIREBASE_CONFIG) {
+    try { cliConfig = JSON.parse(env.FIREBASE_CONFIG); } catch { throw new Error('Invalid emulator configuration'); }
+    if (!cliConfig || cliConfig.projectId !== DEMO_PROJECT) throw new Error('Non-demo Firebase configuration');
+  }
   if (env.GCLOUD_PROJECT !== DEMO_PROJECT ||
       !/^(127\.0\.0\.1|localhost):\d+$/.test(env.FIRESTORE_EMULATOR_HOST ?? '') ||
       !/^(127\.0\.0\.1|localhost):\d+$/.test(env.FIREBASE_AUTH_EMULATOR_HOST ?? '') ||
-      env.GOOGLE_APPLICATION_CREDENTIALS || env.FIREBASE_CONFIG) throw new Error('Demo emulators only; cloud access forbidden');
+      env.GOOGLE_APPLICATION_CREDENTIALS) throw new Error('Demo emulators only; cloud access forbidden');
 }
 export class FirebaseDemoLedger {
   #db; #ref; #options;
@@ -32,7 +38,7 @@ export class FirebaseDemoLedger {
   // Test fixture seeding only. Not exposed through a handler.
   seedVerifiedUserForTest(uid,record) { return this.#transaction(p=>p.putVerifiedUser(uid,record)); }
   reserve(uid,request) { return this.#transaction(p=>p.reserve(uid,request)); }
-  settle(uid,id,result) {
+  async settle(uid,id,result) {
     // Trial activation requires a durably stored and validated plan; deliberately
     // unsupported at this adapter boundary until the FP-07 plan contract is ready.
     if (result?.planValidated || result?.planId) throw new Error('Trial plan persistence not integrated');

@@ -27,7 +27,8 @@ test('identity uses revoked-token check and app allowlist',async()=>{
 });
 test('demo requires isolated project and both emulator hosts',()=>{
   assert.doesNotThrow(()=>assertDemoEnvironment(env));
-  for(const e of [{GCLOUD_PROJECT:'production'},{FIRESTORE_EMULATOR_HOST:'firestore.googleapis.com:443'},{FIREBASE_AUTH_EMULATOR_HOST:undefined},{GOOGLE_APPLICATION_CREDENTIALS:'/tmp/forbidden'}])assert.throws(()=>assertDemoEnvironment({...env,...e}));
+  assert.doesNotThrow(()=>assertDemoEnvironment({...env,FIREBASE_CONFIG:JSON.stringify({projectId:DEMO_PROJECT})}));
+  for(const e of [{GCLOUD_PROJECT:'production'},{FIRESTORE_EMULATOR_HOST:'firestore.googleapis.com:443'},{FIREBASE_AUTH_EMULATOR_HOST:undefined},{GOOGLE_APPLICATION_CREDENTIALS:'/tmp/forbidden'},{FIREBASE_CONFIG:'/tmp/forbidden'},{FIREBASE_CONFIG:JSON.stringify({projectId:'production'})}])assert.throws(()=>assertDemoEnvironment({...env,...e}));
 });
 test('transaction snapshots survive adapter recreation, duplicate request cannot be recharged',async()=>{
   const db=fakeDb(),options={env,clock:()=>now,globalMonthlyBudgetMilliKrw:1000000};
