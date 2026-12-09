@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 const levels = ['beginner','intermediate','advanced'];
 const normal = x => x.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/\s+/g,'');
 export function loadCatalog() {
-  return JSON.parse(readFileSync(new URL('./exercises.v1.json', import.meta.url), 'utf8'));
+  return JSON.parse(readFileSync(new URL('./assets/exercises.v1.json', import.meta.url), 'utf8'));
 }
 export function validateCatalog(c) {
   if (!c || c.schemaVersion !== 1 || !Array.isArray(c.exercises) || !Array.isArray(c.sources) || !Array.isArray(c.restrictions)) throw new Error('Invalid catalog schema');
