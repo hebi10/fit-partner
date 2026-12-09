@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fit Partner</string>
+    <string name="tab_status">나의 상태</string>
+    <string name="tab_community">사진·소통</string>
+    <string name="tab_workout">운동</string>
+    <string name="tab_service">서비스</string>
+    <string name="tab_settings">설정</string>
+    <string name="title_status">나의 상태</string>
+    <string name="title_community">사진·소통</string>
+    <string name="title_workout">오늘 운동</string>
+    <string name="title_service">서비스 이용</string>
+    <string name="title_settings">설정</string>
+    <string name="foundation_label">개발 준비 중</string>
+    <string name="foundation_notice">현재 앱은 개발용 기본 화면입니다. 로그인, 기록 저장, AI 및 결제는 아직 제공하지 않습니다.</string>
+    <string name="status_summary">체중·수면·컨디션·물 섭취, 식단 및 AI 보고서</string>
+    <string name="status_detail">아직 기록 기능이 연결되지 않았습니다.</string>
+    <string name="community_summary">비공개 사진 앨범과 운동 인증 커뮤니티</string>
+    <string name="community_detail">사진 저장과 공개 게시물은 현재 비활성화되어 있습니다.</string>
+    <string name="workout_summary">나에게 맞는 운동 루틴과 음성 코칭</string>
+    <string name="workout_detail">운동 계획, 세트 기록 및 휴식 타이머는 후속 작업에서 제공됩니다.</string>
+    <string name="service_summary">7일 자체 무료 체험 · 월 9,900원 예정</string>
+    <string name="service_detail">결제수단 없는 체험과 구독은 준비 중입니다. 결제가 발생하지 않습니다.</string>
+    <string name="settings_summary">프로필, 운동 목표, AI 트레이너와 개인정보 설정</string>
+    <string name="settings_detail">계정과 설정 관리 기능은 준비 중입니다.</string>
+    <string name="foundation_version">개발 기반 · FP-03</string>
+</resources>

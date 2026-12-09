@@ -1,0 +1,9 @@
+# FP-03 Android 기반 · 인수 및 검증 계약
+
+- 작업키 FP-003, 브랜치 feat/fp-003-android-foundation. Android 10(API 29) 이상 / compile·target API 36. applicationId com.haebi.fitpartner, debug suffix .debug. 패키지는 개발 식별자로 채택; 실제 Play 등록 가능 여부 미확인. JDK 17, Gradle 8.13, AGP 8.13.2, Kotlin 2.3.21, Compose BOM 2026.04.01, Activity 1.12.4, Lifecycle 2.10.0. 안정 버전과 상호 호환 범위 기준, 최신 버전 일괄 채택 아님.
+- 사용자 앱 5탭: 나의 상태(S07), 사진·소통(S26), 운동(S10, 기본), 서비스(S28), 설정(S38). 선택 상태 SavedStateHandle, 이전 탭에서 뒤로가기 시 운동 복귀. 시스템 라이트/다크와 안전 인셋, 확장 폭 최대 720dp, 콘텐츠 스크롤, 접근성 탭 선택 의미, 터치 최소 48dp 목표. FP-02 시안은 대화에서 44그룹 초안 제작되었으나 Drive 원본/승인·탭/체험 정책 정정 미완료; 상세 화면 시안은 확정 후 구현. 현재 화면은 명시된 개발용 자리표시이며 실제 데이터·결제·AI 호출 없음.
+- 범위 제외: FP-04~14 기능, Firebase·Room·AI·결제 의존성, 백그라운드/마이크/사진 권한, 출시용 서명/Play 워크플로. 임시 런처 아이콘은 스토어 자산 아님. 사용자 데이터는 저장하지 않음.
+- CI: PR/자동 main/수동 개발 검증만. 권한 contents: read, 고정 action SHA, wrapper 공식 해시, Java/SDK, debug assemble, unit, lint, androidTest APK compile, API36 단일 navigation smoke. 실패 시 병합 금지. 전체 지원 OS/API29·35·36/폴더블·태블릿·160%/라이트·다크 및 시각 비교는 FP-15, 직접 영향받는 변경은 별도 계측. 새 앱 기반의 스모크는 main에서도 가벼운 검증으로 실행; 전수 계측은 FP-15 동결 main에서 1회. 릴리스 워크플로 자체가 없으므로 자동 Play 변경 경로 없음. FP-16에서 승인·fail-closed 게이트 별도 구현.
+- 보안/라이선스: CI 초기 정책 검사는 wrapper SHA, 미사용 권한/백업/cleartext, 비밀값 추정, 고정 버전/Actions, 직접 AndroidX·JUnit 허용 범위, 배포 경로 금지를 검사. 실제 resolved dependency inventory는 CI artifact. AndroidX/Gradle은 Apache-2.0, Kotlin은 Apache-2.0, JUnit 4는 EPL-1.0; 기타 전이 의존성 라이선스·취약점 검토는 FP-15 필수(이 검사는 취약점 DB 스캔 아님).
+- 인수: 3개 단위 테스트(탭 순서·기본값/손상 상태·고유키), 2개 계측(5탭 이동·선택, 재생성/뒤로가기), 빌드/Lint/정책 성공 증빙. 미실행·실패를 완료 처리 금지. 실제 기기 QA 미실행 시 명시.
+- 출처: https://developer.android.com/build/releases/agp-8-13-0-release-notes ; https://kotlinlang.org/docs/gradle-configure-project.html ; https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-april-26-release ; https://gradle.org/release-checksums/ ; https://support.google.com/googleplay/android-developer/answer/11926878 .

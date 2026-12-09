@@ -81,7 +81,7 @@ export class InMemoryPolicy {
     const u = this.#requireUser(uid);
     const req = validateRequest(input);
     if (trialStart && req.operation !== 'plan') fail(400, 'trial_plan_only');
-    const id = uid + ':' + req.requestKey;
+    const id = createHash('sha256').update(JSON.stringify([uid, req.requestKey])).digest('hex');
     const prior = this.#entries.get(id);
     if (prior) {
       if (prior.fingerprint !== req.fingerprint || prior.starter !== trialStart) fail(409, 'idempotency_conflict');
@@ -105,7 +105,7 @@ export class InMemoryPolicy {
     const cost = RATE[req.operation] * req.units;
     const spent = list => list.reduce((sum,e) => sum + (e.status === 'released' ? 0 : e.status === 'settled' ? e.actual : e.reserved), 0);
     const userTotal = spent(scoped);
-    const globalTotal = spent(entries.filter(e => e.month === month(now)));
+    const globalTotal = spent(entries.filter(e => e.month === month(now) || ['reserved', 'unknown'].includes(e.status)));
     if (userTotal + cost > limits.budget || globalTotal + cost > this.#globalLimit) fail(429, 'budget_limit');
     const warning = userTotal + cost >= limits.budget * 0.8 || globalTotal + cost >= this.#globalLimit * 0.8;
     this.#entries.set(id, { ...req, uid, id, serial: ++this.#sequence, starter: trialStart, window: scope.window, day: day(now), month: month(now),
@@ -134,6 +134,19 @@ export class InMemoryPolicy {
       return { status: e.status, trialActivated: true, expiresAt: started + TRIAL_MS };
     }
     return { status: e.status, trialActivated: false };
+  }
+  // Bounded demo persistence only. Never deserialize client-provided state.
+  exportSnapshot() {
+    return structuredClone({ schema: 1, sequence: this.#sequence, users: [...this.#users], entries: [...this.#entries] });
+  }
+  static restoreSnapshot(snapshot, options) {
+    const p = new InMemoryPolicy(options);
+    if (snapshot === null) return p;
+    if (snapshot.schema !== 1 || !Array.isArray(snapshot.users) || !Array.isArray(snapshot.entries) || !safeInt(snapshot.sequence,0,Number.MAX_SAFE_INTEGER)) throw new Error('Invalid internal snapshot');
+    p.#users = new Map(structuredClone(snapshot.users));
+    p.#entries = new Map(structuredClone(snapshot.entries));
+    p.#sequence = snapshot.sequence;
+    return p;
   }
   // Test-only readback, no raw payloads or production data.
   getVerifiedState(uid) { const u = this.#users.get(uid); return u ? structuredClone(u) : null; }
