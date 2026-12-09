@@ -11,3 +11,8 @@
 - 실제 코드·CI는 FP-03부터. 모든 승인된 개발 및 QA가 끝나고 정확한 main SHA 확정 전 릴리스 금지. AAB 서명, internal, closed, production 각각 별도 사용자 승인. PR/main/tag/workflow_run/issue_comment에서 Play 변경 금지. Firebase/서버 운영 배포 역시 별도 승인.
 - 서명·package/versionCode/SHA-256·AAB 일치·트랙을 fail-closed 검증; 다음 트랙에 같은 AAB/버전 재사용. Drive 빌드 파일 최대 10개, 삭제 별도 승인.
 - 상태: 착수 대기/진행/실행 링크 제공/확인 필요/실패/완료/보류. 실제 검증하지 않은 결과를 완료 처리하지 않는다.
+
+## FP-03 개발 기반
+- `com.haebi.fitpartner` / debug `.debug`, minSdk 29, compile/target 36; JDK 17. Gradle wrapper와 버전 카탈로그를 사용한다. 실제 패키지 Play 등록 상태는 미확인.
+- 검증: `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`, 연결된 기기에서 `:app:connectedDebugAndroidTest`, `python3 ci/verify_foundation.py`. FP-03 정책 게이트는 이후 기능/권한 추가 시 명시된 승인 범위와 함께 갱신하되 보안 검사를 우회하지 않는다. 직접/전이 의존성·취약점 및 라이선스 출시 감사 별도.
+- FP-02 디자인 초안과 확정된 문서가 충돌하면 PRD/화면목록(5탭, 자체 무료 체험, 월 9,900원)이 우선. 사용자 승인·Drive 원본 확인 후 상세 화면 반영. 임시 탭 화면은 기능 완료 아님.
