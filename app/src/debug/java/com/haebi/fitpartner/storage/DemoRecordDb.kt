@@ -42,7 +42,7 @@ abstract class DemoRecordDb:RoomDatabase(){
 class DemoRows(private val dao:DemoRowDao,private val owner:String,private val kind:String){
     init {
         require(owner.matches(Regex("fixture-[a-zA-Z0-9_-]{1,100}")))
-        require(kind in setOf("session","checkin","meal"))
+        require(kind in setOf("session","checkin","meal","report"))
     }
     fun find(id:String)=dao.find(owner,kind,id)
     fun all()=dao.list(owner,kind)
