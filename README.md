@@ -12,5 +12,14 @@ FP-01 기획 기준선 수립(2026-12-09 KST). [STD-02 현황판](https://docs.g
 - [개발 지침](AGENTS.md) · [PRD](docs/PRODUCT_SPEC.md) · [아키텍처](docs/ARCHITECTURE.md) · [화면 목록](docs/SCREEN_LIST.md) · [AI 비용 정책](docs/AI_COST_POLICY.md) · [로드맵](docs/ROADMAP.md)
 - [Drive 프로젝트 폴더](https://drive.google.com/drive/folders/18OwY-v3sFGBSuE_7CXWVHy6KFUseBaeF)
 
-## 실행 및 검증
-FP-03에서 Gradle 프로젝트, 개발용 설정 예시, 빌드/테스트 명령 및 CI를 추가합니다. 현재 실행 가능한 앱 또는 배포본은 없습니다. 별도 승인 없이 서명 AAB, Firebase 운영 변경, Google Play 배포를 수행하지 않습니다.
+## 실행 및 검증 (FP-03)
+개발용 Android 뼈대: Kotlin/Compose, JDK 17, Gradle 8.13, minSdk 29, target/compileSdk 36. Android Studio에서 루트 열기 또는 SDK 환경 설정 후:
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest
+```
+Windows에서는 `gradlew.bat` 사용. 기본 앱은 운동 탭으로 시작하고 5탭을 탐색할 수 있습니다. 모든 실제 서비스 기능은 후속 단계이며 개발 화면은 결제·API·기록 저장을 하지 않습니다. debug 패키지 `com.haebi.fitpartner.debug`, 출시 후보 패키지 `com.haebi.fitpartner`(Play 등록 여부 미확인).
+- [FP-03 검증 계약](docs/FP03_FOUNDATION.md)
+- [직접 의존성 출처](docs/THIRD_PARTY_NOTICES.md)
+- [CI](https://github.com/hebi10/fit-partner/actions)
+CI 결과와 main 병합 여부는 PR/Actions에서 확인합니다. 별도 승인 전 Firebase 운영 변경, 서명 AAB, Play 배포 금지.
