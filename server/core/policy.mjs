@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 
 export const TRIAL_MS = 168 * 60 * 60 * 1000;
 export const POLICY_VERSION = 'fp05-draft-1';
-export const LIMITS = Object.freeze({
-  trial: { budget: 500_000, operations: { plan: [2, 1], coach: [40, 10], nutrition: [10, 2], report: [1, 1], stt: [300, 300] } },
+const LIMITS = Object.freeze({
+  trial: { budget: 500_000, operations: { plan: [2, 2], coach: [40, 10], nutrition: [10, 2], report: [1, 1], stt: [300, 300] } },
   paid: { budget: 1_000_000, operations: { plan: [8, 2], coach: [200, 20], nutrition: [60, 3], report: [36, 36], stt: [1200, 1200], photo: [20, 20] } }
 });
 // Illustrative conservative reservation amounts in milli-KRW, not measured provider prices.
@@ -97,7 +97,6 @@ export class InMemoryPolicy {
     if (userEntries.some(e => ['reserved', 'unknown'].includes(e.status))) fail(409, 'request_in_flight');
     const scoped = userEntries.filter(e => e.window === scope.window);
     const counted = scoped.filter(e => e.status !== 'released');
-    if (trialStart && scoped.some(e => e.starter && e.status !== 'released')) fail(409, 'trial_start_already_reserved');
     if (trialStart && scoped.filter(e => e.starter).length >= 2) fail(429, 'trial_attempt_cap');
     if (req.operation === 'report' && (scope.tier === 'trial' && !req.periodKey.startsWith('week:'))) fail(403, 'trial_weekly_report_only');
     if (req.periodKey && counted.some(e => e.operation === 'report' && e.periodKey === req.periodKey)) fail(409, 'report_period_exists');
