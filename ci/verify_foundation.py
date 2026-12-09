@@ -48,12 +48,20 @@ if debug_manifest.exists():
     gradle_app = (root / "app/build.gradle.kts").read_text()
     assert "debugImplementation(libs.firebase.auth.debug)" in gradle_app
     assert not re.search(r"(?im)^\s*(?:implementation|releaseImplementation)\s*\(.*firebase", gradle_app)
+# Billing SDK is debug-only until production verification and release approval.
+billing_gradle = (root / "app/build.gradle.kts").read_text()
+if "libs.play.billing" in billing_gradle:
+    assert "debugImplementation(libs.play.billing)" in billing_gradle
+    assert not re.search(r"(?im)^\s*(?:implementation|releaseImplementation)\s*\(.*libs\.play\.billing", billing_gradle)
+    for source in (root / "app/src").rglob("*.kt"):
+        if "/androidTest/" not in source.as_posix() and "/test/" not in source.as_posix():
+            assert not re.search(r"\b(?:launchBillingFlow|acknowledgePurchase|consumeAsync)\s*\(", source.read_text(encoding="utf-8")), "Unapproved real purchase path"
 catalog = tomllib.loads((root / "gradle/libs.versions.toml").read_text())
 for version in catalog["versions"].values():
     assert re.fullmatch(r"\d+(?:\.\d+)+", version), "Floating or prerelease version"
 # Direct dependency provenance. Full transitive license/vulnerability review remains a release gate.
 for entry in catalog["libraries"].values():
-    assert entry["module"].startswith(("androidx.", "junit:junit")) or entry["module"] == "com.google.firebase:firebase-auth", "New dependency requires review"
+    assert entry["module"].startswith(("androidx.", "junit:junit")) or entry["module"] in {"com.google.firebase:firebase-auth", "com.android.billingclient:billing"}, "New dependency requires review"
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
 for path in filter(None, tracked):
     p = Path(path)
