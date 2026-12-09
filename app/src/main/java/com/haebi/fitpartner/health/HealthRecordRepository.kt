@@ -45,7 +45,8 @@ class InMemoryHealthRecordRepository : HealthRecordRepository {
         return Versioned(nextRevision(existing?.revision,expectedRevision),value).also{checks[key]=it}
     }
     @Synchronized override fun deleteCheckIn(access:HealthAccess,date:LocalDate,expectedRevision:Long):Long{
-        verify(access);val key=Key(access.uid,date.toString());val old=requireNotNull(checks[key])
+        // Verified owner may delete their data even after health consent withdrawal.
+        val key=Key(access.uid,date.toString());val old=requireNotNull(checks[key])
         check(old.value!=null){"Already deleted"}
         return nextRevision(old.revision,expectedRevision).also{checks[key]=Versioned(it,null)}
     }
@@ -67,7 +68,8 @@ class InMemoryHealthRecordRepository : HealthRecordRepository {
         return Versioned(nextRevision(existing?.revision,expectedRevision),value).also{mealRows[key]=it}
     }
     @Synchronized override fun deleteMeal(access:HealthAccess,id:String,expectedRevision:Long):Long{
-        verify(access);val key=Key(access.uid,id);val old=requireNotNull(mealRows[key])
+        // Deletion remains available independently of recording/AI consent.
+        val key=Key(access.uid,id);val old=requireNotNull(mealRows[key])
         check(old.value!=null){"Already deleted"}
         return nextRevision(old.revision,expectedRevision).also{mealRows[key]=Versioned(it,null)}
     }

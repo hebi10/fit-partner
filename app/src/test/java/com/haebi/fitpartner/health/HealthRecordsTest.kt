@@ -82,6 +82,18 @@ class HealthRecordsTest {
         assertEquals(listOf(date,date.plusDays(1)),r.checkIns(alice,date,date.plusDays(1)).map{it.date})
         assertEquals("Asia/Seoul",r.checkIn(alice,date)?.value?.zone)
     }
+    @Test fun authenticatedOwnerCanDeleteAfterConsentWithdrawal(){
+        val r=InMemoryHealthRecordRepository()
+        r.saveCheckIn(alice,0,entry)
+        r.saveMeal(alice,0,meal)
+        val withdrawn=alice.copy(healthConsent=false,aiConsent=false)
+        assertTrue(runCatching{r.checkIn(withdrawn,date)}.isFailure)
+        assertTrue(runCatching{r.deleteCheckIn(bob.copy(healthConsent=false),date,1)}.isFailure)
+        assertEquals(2L,r.deleteCheckIn(withdrawn,date,1))
+        assertEquals(2L,r.deleteMeal(withdrawn,meal.id,1))
+        assertNull(r.checkIn(alice,date)?.value)
+        assertNull(r.meal(alice,meal.id)?.value)
+    }
     @Test fun mealDeleteUsesRevisionAndHidesFromSummaries(){
         val r=InMemoryHealthRecordRepository();r.saveMeal(alice,0,meal)
         assertTrue(runCatching{r.deleteMeal(alice,meal.id,0)}.isFailure)
