@@ -1,0 +1,2 @@
+# FP-09B 운동 화면과 Room 연결
+기존 #10 TTS/UI와 #11 Room session adapter를 현재 onboarding/catalog main에 통합하는 종속 개발 PR. 실제 debug 운동 진입 시 Room으로 fixture 세션을 열고, 기존 미종료 세션을 복구(안전 재확인 필요). IO에서 revision CAS 저장을 완료한 후 화면·음성 반영. 이탈·오디오 포커스 손실은 즉시 음성 정지, 진행 상태는 pause 요청, 미완료 세션 보존. 저장 실패 시 UI 차단 및 음성 정지, 재진입으로 복구. 합성 기록 이력 조회/종료 삭제 테스트. 기존 순수 UI 테스트는 in-memory fixture만 사용. 운영 암호화/실제 계정/동기화/정규화 이력/실제 운동 안내·기기 청취 미완료. #7/10/11 선행 통합 후 정확한 main 반영, release에는 demo UI/Room 구현 없음.

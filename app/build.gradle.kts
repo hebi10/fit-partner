@@ -19,9 +19,12 @@ android {
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // Canonical catalog shared by the Node validator and Android assets; no copied snapshot.
+    // Canonical exercise data: preserve FP-06C asset path.
     sourceSets.getByName("main").assets.srcDir(rootProject.file("catalog/assets"))
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    if (providers.gradleProperty("fpAuthEmulatorTest").orNull == "true") {
+        sourceSets.getByName("androidTest").java.srcDir("src/authEmulatorTest/java")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -59,6 +62,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.room.runtime)
     add("kspDebug", libs.androidx.room.compiler)
+    debugImplementation(libs.firebase.auth.debug)
 }
 
 // No release signing, upload, network integrations or production credentials in FP-03.

@@ -32,7 +32,7 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;35.0.0
       - name: Compile, unit tests and Lint
-        run: bash ci/run_gradle_with_backoff.sh :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
+        run: bash ci/run_gradle_with_backoff.sh :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
       - name: Resolved dependency inventory
         run: |
           mkdir -p ci-results

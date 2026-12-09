@@ -17,6 +17,7 @@ class ShellSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun defaultAndAllFiveTabs() {
+        compose.onNodeWithTag("shell_preview").performClick()
         compose.onNodeWithTag("screen_workout").assertIsDisplayed()
         AppTab.entries.forEach {
             compose.onNodeWithTag("tab_" + it.key).performClick().assertIsSelected()
@@ -25,6 +26,7 @@ class ShellSmokeTest {
     }
 
     @Test fun recreationKeepsTabAndBackReturnsToWorkout() {
+        compose.onNodeWithTag("shell_preview").performClick()
         compose.onNodeWithTag("tab_settings").performClick()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
