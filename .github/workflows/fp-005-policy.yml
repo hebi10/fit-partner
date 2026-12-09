@@ -1,0 +1,30 @@
+name: FP-005 policy unit tests
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - '.github/workflows/fp-005-policy.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/fp-005-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fp005-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+      - name: Test offline policy core
+        run: node --test server/test/*.test.mjs
