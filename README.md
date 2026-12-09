@@ -3,7 +3,7 @@
 월 9,900원의 24시간 AI 퍼스널 트레이너. 한국어 Android 앱으로, 운동 계획·음성 코칭·운동 및 신체/식단 기록·AI 리포트·사진 기록과 커뮤니티를 제공합니다.
 
 ## 상태
-FP-01 기획 기준선 수립(2026-12-09 KST). 앱 코드, 빌드, CI, Firebase, 결제, Play Console은 아직 구성/검증되지 않았습니다. 기획 단계의 문서 등록만 수행합니다.
+FP-01 기획 기준선 수립(2026-12-09 KST). [STD-02 현황판](https://docs.google.com/spreadsheets/d/1nNIaBAsbEx0IuOauGdTgZZCk1pP6Wwup9nxw3eGfQp4/edit): FP-001~016 및 복수 선행관계 34건 등록·검증. 앱 코드, 빌드, CI, Firebase, 결제, Play Console은 아직 구성/검증되지 않았습니다. 기획 단계의 문서 등록만 수행합니다.
 
 ## 개발 기준
 - Kotlin / Jetpack Compose / MVVM, Room, Firebase Auth/Firestore/Storage, 서버 중계 OpenAI API, Android TTS, Play Billing을 기본 설계로 채택. 상세 버전/패키지명은 FP-03에서 확인 후 확정합니다.
