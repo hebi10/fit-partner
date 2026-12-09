@@ -1,0 +1,2 @@
+# FP-07C 개발용 루틴 저장·체험 트랜잭션
+기존 PR #9 재사용. 서버가 확인한 fixture UID와 Firestore의 프로필 revision/동의, 사용자 명시 체험 동의, 안전 확인, 정확한 선택 일정으로만 개발용 체험 요청 허용. 실제 canonical catalog가 미검수이면 예약/플랜/권한/멱등 요청 모두 기록되지 않음. synthetic-only 생성이 성공한 경우 기존 demo ledger와 최초 계획, 요청 결과를 Firestore 단일 transaction에 저장. 동일 키 동시 요청 replay, 다른 키 재지급 차단, 철회/충돌 거절 테스트. 실제 Auth/Firestore emulator에서 검증하며 합성 승인 카탈로그는 테스트에서만 주입. 실제 API 호출·가격·결제·운영 entitlement 경로 없음. 운영용으로는 외부 호출 전 durable 예약, 응답 검증 이후 재확인·최종 저장, 비용 정산/재조정, 실제 인증 및 App Check, 전이 의존성 감사, 전문 검수 필요. 외부 API 호출을 Firestore 재시도 transaction 안에 두지 않음.
