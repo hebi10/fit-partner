@@ -40,12 +40,13 @@ data class WorkoutFact(val id:String,val date:LocalDate,val plannedDayId:String?
         require(completedSets!=0||knownVolumeDeciKg==null||knownVolumeDeciKg==0L)
     }
 }
-data class CheckInFact(val date:LocalDate,val weightGrams:Int?=null,val sleepMinutes:Int?=null,val waterMl:Int?=null){
+data class CheckInFact(val date:LocalDate,val weightGrams:Int?=null,val sleepMinutes:Int?=null,val waterMl:Int?=null,val condition:Int?=null){
     init{
         require(weightGrams==null||weightGrams in 20_000..500_000)
         require(sleepMinutes==null||sleepMinutes in 0..1440)
         require(waterMl==null||waterMl in 0..20_000)
-        require(listOf(weightGrams,sleepMinutes,waterMl).any{it!=null})
+        require(condition==null||condition in 1..5)
+        require(listOf(weightGrams,sleepMinutes,waterMl,condition).any{it!=null})
     }
 }
 data class MealFact(val id:String,val date:LocalDate,val energyKcal:Int?,val estimated:Boolean){
@@ -62,7 +63,8 @@ data class ReportMetrics(
     val completedSets:Int,val knownVolumeDeciKg:Long?,val volumeSamples:Int,
     val checkInDays:Int,val weightAverage:SampleAverage,val weightChangeGrams:Int?,
     val sleepAverage:SampleAverage,val waterAverage:SampleAverage,
-    val mealCount:Int,val recordedEnergyKcal:Long?,val energySamples:Int,val estimatedMealCount:Int
+    val mealCount:Int,val recordedEnergyKcal:Long?,val energySamples:Int,val estimatedMealCount:Int,
+    val conditionAverage:SampleAverage=SampleAverage(null,0)
 ){
     val hasRecords get()=workoutSessions>0||checkInDays>0||mealCount>0
 }
@@ -101,7 +103,7 @@ object ReportAggregator{
             w.sumOf{it.completedSets},volumes.takeIf{it.isNotEmpty()}?.sum(),volumes.size,
             c.size,avg(c.map{it.weightGrams}),if(weights.size>=2)weights.last()-weights.first() else null,
             avg(c.map{it.sleepMinutes}),avg(c.map{it.waterMl}),
-            m.size,energy.takeIf{it.isNotEmpty()}?.sumOf{it.toLong()},energy.size,m.count{it.estimated&&it.energyKcal!=null})
+            m.size,energy.takeIf{it.isNotEmpty()}?.sumOf{it.toLong()},energy.size,m.count{it.estimated&&it.energyKcal!=null},avg(c.map{it.condition}))
     }
 }
 
