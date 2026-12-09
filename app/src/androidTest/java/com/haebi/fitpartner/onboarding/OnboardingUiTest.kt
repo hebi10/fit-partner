@@ -34,7 +34,7 @@ class OnboardingUiTest {
         tap("goal_fitness");tap("onboarding_next")
         tap("experience_beginner");tap("days_3");tap("equipment_confirm");tap("restrictions_confirm");tap("onboarding_next")
         compose.onNodeWithTag("onboarding_review").assertExists()
-        tap("onboarding_review")
+        tap("onboarding_review_submit")
         compose.onNodeWithTag("onboarding_reviewed").assertExists()
     }
 }

@@ -112,7 +112,7 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
                         Text("입력한 장비: "+draft.training.equipmentIds.size+"개")
                         Text(if(draft.consent.accessMode()==AccessMode.AI_ELIGIBLE) "AI 동의 입력 확인 · 서버 검증 전" else "AI 이용 제한 · 선택 동의 거절")
                         Text("현재 개발 단계에서는 정보가 서버에 저장되거나 무료 체험이 시작되지 않습니다. 실제 플랜 저장 성공 이후에만 체험이 시작됩니다.")
-                        MainButton("입력 검증","onboarding_review",model::review)
+                        MainButton("입력 검증","onboarding_review_submit",model::review)
                         if(state.reviewed) Text("입력 검증 완료 · 서버 연결 준비 중",modifier=Modifier.testTag("onboarding_reviewed"))
                     }
                 }
