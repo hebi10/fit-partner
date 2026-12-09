@@ -1,0 +1,16 @@
+{
+  "name": "fit-partner-emulator-tests",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:emulator": "firebase emulators:exec --project demo-fit-partner-fp05 --config firebase.json --only auth,firestore \"node --test emulator/*.test.mjs\""
+  },
+  "devDependencies": {
+    "firebase-admin": "14.5.1",
+    "firebase-tools": "15.22.3"
+  }
+}
