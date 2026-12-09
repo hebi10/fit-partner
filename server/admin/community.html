@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fit Partner 개발용 커뮤니티 관리자</title></head>
+<body>
+<main>
+<h1>커뮤니티 관리자</h1>
+<p>로컬 에뮬레이터의 합성 게시물만 검토합니다. 실제 운영 데이터 및 관리자 권한과 연결되지 않습니다.</p>
+<section id="login">
+<h2>개발용 관리자 인증</h2>
+<label>테스트 이메일 <input id="email" type="email" autocomplete="off"></label>
+<label>테스트 비밀번호 <input id="password" type="password" autocomplete="off"></label>
+<label><input id="terms" type="checkbox"> 성인 및 테스트 커뮤니티 이용 조건 확인</label>
+<button id="signin" type="button">관리자 로그인</button>
+</section>
+<section id="panel" hidden>
+<h2>검토 대기</h2>
+<button id="refresh" type="button">새로고침</button>
+<button id="logout" type="button">로그아웃</button>
+<div id="queue"></div>
+<h2>감사 기록</h2>
+<ol id="audit"></ol>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+</main><script type="module" src="/admin.js"></script>
+</body></html>

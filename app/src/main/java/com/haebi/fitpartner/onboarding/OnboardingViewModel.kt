@@ -1,5 +1,6 @@
 package com.haebi.fitpartner.onboarding
 
+import java.security.MessageDigest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -13,17 +14,23 @@ data class OnboardingUiState(
     val issues: Set<ValidationIssue> = emptySet(),
     val authenticating: Boolean = false,
     val authError: Boolean = false,
-    val reviewed: Boolean = false
+    val reviewed: Boolean = false,
+    val fixturePhotoOwner: String? = null
 )
 
 class OnboardingViewModel(private val auth: AuthGateway) : ViewModel() {
     private val coordinator = OnboardingCoordinator()
+    private var verifiedUid:String?=null
     private val mutable = MutableStateFlow(OnboardingUiState())
     val state = mutable.asStateFlow()
     val authAvailable get() = auth.available
 
     private fun publish(issues: Set<ValidationIssue> = emptySet(), reviewed: Boolean = false) {
-        mutable.value = OnboardingUiState(coordinator.stage, coordinator.draft, issues, reviewed = reviewed)
+        val consent=coordinator.draft.consent
+        val owner=verifiedUid?.takeIf{reviewed&&coordinator.stage==OnboardingStage.REVIEW&&consent.adultConfirmed&&consent.healthDataAccepted}?.let{uid->
+            "fixture-photo-"+MessageDigest.getInstance("SHA-256").digest(uid.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
+        }
+        mutable.value = OnboardingUiState(coordinator.stage, coordinator.draft, issues, reviewed = reviewed, fixturePhotoOwner=owner)
     }
     fun next() {
         if (mutable.value.authenticating) return
@@ -42,10 +49,13 @@ class OnboardingViewModel(private val auth: AuthGateway) : ViewModel() {
         mutable.value = mutable.value.copy(authenticating = true, authError = false)
         viewModelScope.launch {
             try {
-                coordinator.onVerifiedSession(auth.authenticate(email.trim(), password, register))
+                val uid=auth.authenticate(email.trim(), password, register)
+                coordinator.onVerifiedSession(uid)
+                verifiedUid=uid
                 publish()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
+                verifiedUid=null
                 auth.signOut()
                 coordinator.signOut()
                 publish()
@@ -62,11 +72,18 @@ class OnboardingViewModel(private val auth: AuthGateway) : ViewModel() {
         // Verify input locally only. Never grant entitlement or start a trial.
         publish(issues, reviewed = issues.isEmpty())
     }
+    suspend fun demoCommunityToken():String? {
+        val before=mutable.value
+        if(!before.reviewed||before.stage!=OnboardingStage.REVIEW||!before.draft.consent.adultConfirmed||!before.draft.consent.termsAccepted)return null
+        val token=auth.demoIdentityToken()
+        return if(mutable.value===before)token else null
+    }
     fun signOut() {
         if (mutable.value.authenticating) return
+        verifiedUid=null
         auth.signOut()
         coordinator.signOut()
         publish()
     }
-    override fun onCleared() { auth.signOut(); coordinator.signOut(); super.onCleared() }
+    override fun onCleared() { verifiedUid=null;auth.signOut(); coordinator.signOut(); super.onCleared() }
 }

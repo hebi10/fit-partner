@@ -1,0 +1,4 @@
+# FP-11C~14B 저장·연동 통합 검증
+기준 main 7a60ee2e36d55981e2862ec8c304540651392c83, #21 병합 후 Android/server/Auth CI 모두 성공. 원본 PR #22~25 부모 head: report d501d676f7a393cb0b43dd801913c81ad7a4bc08; billing 4a6a90c071159b995feec6ddb1013946127eed2d; photo 5a752f3be905a31b911712aa3f3a9fb75e805ecf; community 3ab43a3b497d93e392f02c6483faf5d9efb629cc.
+보고서 버전별 Room snapshot/조회/삭제 및 사실 ID 기반 설명, 실제 Play read-only REST 조회 adapter·합성 복원 ledger, 로그인 검토 이후의 계정별 Photo Picker/Keystore 암호화, Auth·Firestore emulator의 커뮤니티 영속화 및 Android 사용자/별도 localhost 관리자 UI. 기존 파일 삭제 없음. 공통 OnboardingViewModel/Screen에서 사진·커뮤니티 진입점과 인증 세션 조건 모두 보존. 통합 CI 및 GitGuardian 성공 이전 병합 금지.
+실제 OpenAI 호출/실제 Google Play 구매·복원/운영 인증·관리자/사진 업로드·공개·클라우드 및 운영 서버·배포는 열지 않음. 사진은 테스트 파일만 선택, 실제 OS picker 및 실기기 보안/관리자 브라우저 시각 QA 별도. 전이 의존성 감사, 전문 운동 검수, 최종 디자인 검토 및 실제 서비스 연결 남음. #23 최초 단위 실패의 합성 상품 ID는 공식 productId 문자 제한에 맞춰 수정, 검증 규칙 약화 없음.
