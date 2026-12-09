@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import com.haebi.fitpartner.catalog.ExerciseCatalogScreen
 import com.haebi.fitpartner.session.WorkoutPreviewEntry
 import com.haebi.fitpartner.health.HealthPreviewEntry
+import com.haebi.fitpartner.photos.PrivatePhotoPreviewEntry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -100,6 +101,7 @@ private fun FoundationScreen(tab: AppTab, modifier: Modifier = Modifier, onOpenC
             OutlinedButton(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_catalog")) { Text("운동 종목 검색") }
         }
         if (tab == AppTab.WORKOUT) WorkoutPreviewEntry()
+        if (tab == AppTab.COMMUNITY) PrivatePhotoPreviewEntry()
         Text(stringResource(R.string.foundation_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.foundation_version), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
