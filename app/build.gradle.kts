@@ -7,6 +7,14 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Product IDs are intentionally unset by default. No secrets or purchase tokens in BuildConfig.
+val fpBillingProductId = providers.gradleProperty("fpBillingProductId").orElse("").get()
+val fpBillingBasePlanId = providers.gradleProperty("fpBillingBasePlanId").orElse("").get()
+require((fpBillingProductId.isEmpty() && fpBillingBasePlanId.isEmpty()) ||
+    (fpBillingProductId.matches(Regex("[a-z0-9._]{1,100}")) && fpBillingBasePlanId.matches(Regex("[a-z0-9-]{1,63}")))) {
+    "Both reviewed billing product and base plan identifiers are required"
+}
+
 android {
     namespace = "com.haebi.fitpartner"
     compileSdk = 36
@@ -30,7 +38,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("String", "FP_BILLING_PRODUCT_ID", "\"$fpBillingProductId\"")
+            buildConfigField("String", "FP_BILLING_BASE_PLAN_ID", "\"$fpBillingBasePlanId\"")
+        }
         release { isMinifyEnabled = false }
     }
     lint {
@@ -63,6 +75,7 @@ dependencies {
     debugImplementation(libs.androidx.room.runtime)
     add("kspDebug", libs.androidx.room.compiler)
     debugImplementation(libs.firebase.auth.debug)
+    debugImplementation(libs.play.billing)
 }
 
 // No release signing, upload, network integrations or production credentials in FP-03.

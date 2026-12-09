@@ -10,6 +10,7 @@ runner = "1.7.0"
 room = "2.8.5"
 ksp = "2.3.12"
 firebaseAuth = "24.2.0"
+playBilling = "9.1.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -30,6 +31,8 @@ firebase-auth-debug = { module = "com.google.firebase:firebase-auth", version.re
 
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+
+play-billing = { module = "com.android.billingclient:billing", version.ref = "playBilling" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

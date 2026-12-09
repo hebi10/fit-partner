@@ -1,0 +1,4 @@
+# FP-11B·12B·13A·14A 통합 후보
+기준 main 8fa17a36b03777e3ad3218b9fb9d4394069aa67d (PR #16 병합 후 Android/server/Auth CI 성공). 부모 커밋 #17 e38d8d6d6f7920ec1dc10631710480d5e1979763, #18 16610a9bc99f7d239b2ae78aef0541112d1e5426, #19 f8eca20d155ee6ce085bd110243ab935a602615d, #20 8f8ecefcdfa66675f5ed05cb83a523dbc5828ebd. 기존 파일 삭제 없음, 공통 FitPartnerApp의 상태/운동/사진·소통/서비스 진입점을 결합. 각 소스 및 검증 테스트 보존. 사진 합성 추가/비교/삭제 Compose 계측을 추가하고 Billing SDK 비동기 결과의 중복 전달을 차단. 
+CI: 동일한 KSP 2.3.12 버전에서 반복된 marker artifact 조회 실패와 성공 이력에 따라 기존 최대 3회 backoff 조건에 정확한 현재 pinned KSP marker resolve 오류만 추가. 버전/공식 저장소/필수 검사 변경 없음. 네트워크 원인 확정이나 완전 해결 주장 금지. 반복 실패면 로그·repository/cache 진단 후 보완. 
+통합 Draft PR에서 정확한 HEAD의 Android debug/release/단위/Lint/계측, 서버/Firebase/Auth/GitGuardian 필수 검사 성공 전 병합 금지. 기능 PR은 그때까지 보존. 실제 사용자/실사진/운영 AI·결제·커뮤니티 공개·Play 배포 및 출시 서명 미연결. FP-11B는 기록 매핑/로컬 통계 UI(실제 AI/영속 보고서 미완료), FP-12B는 read-only SDK(구매/복원 불가), FP-13A/14A는 합성 로컬/서버 모델. 각 작업 실제 운영 인수 조건은 별도.
