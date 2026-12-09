@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only server-created, minimal entitlement projection may be read by its owner.
+    match /users/{uid}/entitlement/{doc} {
+      allow get: if request.auth != null && request.auth.uid == uid && doc == "status";
+      allow list, create, update, delete: if false;
+    }
+    // All policy ledger, budgets, reservations, private profile, admin and other
+    // data are unavailable to client SDKs until their own contracts are reviewed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

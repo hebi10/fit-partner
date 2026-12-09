@@ -20,25 +20,46 @@ app = manifest.find("application")
 assert app is not None and app.get(ns + "allowBackup") == "false"
 assert app.get(ns + "usesCleartextTraffic") == "false"
 assert len(app.findall("activity")) == 1
-assert len(list((root / ".github/workflows").glob("*.yml"))) == 1, "Review new workflow policy before extending FP-03"
-workflow = (root / ".github/workflows/android-ci.yml").read_text()
-assert "contents: read" in workflow
-assert not re.search(r"(?im)^\s*(?:id-token|contents|packages|deployments):\s*write", workflow)
-assert not re.search(r"(?i)\b(?:bundleRelease|publishRelease|uploadRelease|fastlane|play-publish|signingConfig)\b", workflow)
-for action in re.findall(r"(?m)^\s*-?\s*uses:\s*([^\s]+)", workflow):
-    assert re.fullmatch(r"[^@]+@[0-9a-f]{40}", action), f"Unpinned action: {action}"
+# Explicit, verification-only workflow inventory. New paths require deliberate review.
+workflow_dir = root / ".github/workflows"
+allowed = {"android-ci.yml", "fp-005-policy.yml", "fp-006-catalog.yml", "fp-004-auth.yml"}
+workflows = sorted(p for p in workflow_dir.iterdir() if p.suffix in {".yml", ".yaml"})
+assert "android-ci.yml" in {p.name for p in workflows}
+assert {p.name for p in workflows} <= allowed, "Unapproved workflow"
+for path in workflows:
+    workflow = path.read_text(encoding="utf-8")
+    assert "contents: read" in workflow
+    assert not re.search(r"(?im)^\s*(?:id-token|contents|packages|deployments):\s*write", workflow)
+    assert not re.search(r"(?i)\b(?:bundleRelease|publishRelease|uploadRelease|fastlane|play-publish|signingConfig)\b", workflow)
+    assert not re.search(r"(?im)^\s*run:.*\b(?:firebase\s+deploy|gcloud\s+deploy|gradlew.*publish)\b", workflow)
+    for action in re.findall(r"(?m)^\s*-?\s*uses:\s*([^\s]+)", workflow):
+        assert re.fullmatch(r"[^@]+@[0-9a-f]{40}", action), f"Unpinned action: {action}"
+debug_manifest = root / "app/src/debug/AndroidManifest.xml"
+if debug_manifest.exists():
+    debug_root = ET.parse(debug_manifest).getroot()
+    assert {p.get(ns + "name") for p in debug_root.findall("uses-permission")} == {"android.permission.INTERNET"}
+    assert debug_root.find("application").get(ns + "networkSecurityConfig") == "@xml/debug_auth_network"
+    network = ET.parse(root / "app/src/debug/res/xml/debug_auth_network.xml").getroot()
+    assert network.find("base-config").get("cleartextTrafficPermitted") == "false"
+    configs = network.findall("domain-config")
+    assert len(configs) == 1 and configs[0].get("cleartextTrafficPermitted") == "true"
+    domains = configs[0].findall("domain")
+    assert len(domains) == 1 and domains[0].text == "10.0.2.2" and domains[0].get("includeSubdomains") == "false"
+    gradle_app = (root / "app/build.gradle.kts").read_text()
+    assert "debugImplementation(libs.firebase.auth.debug)" in gradle_app
+    assert not re.search(r"(?im)^\s*(?:implementation|releaseImplementation)\s*\(.*firebase", gradle_app)
 catalog = tomllib.loads((root / "gradle/libs.versions.toml").read_text())
 for version in catalog["versions"].values():
     assert re.fullmatch(r"\d+(?:\.\d+)+", version), "Floating or prerelease version"
 # Direct dependency provenance. Full transitive license/vulnerability review remains a release gate.
 for entry in catalog["libraries"].values():
-    assert entry["module"].startswith(("androidx.", "junit:junit")), "New dependency requires review"
+    assert entry["module"].startswith(("androidx.", "junit:junit")) or entry["module"] == "com.google.firebase:firebase-auth", "New dependency requires review"
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
 for path in filter(None, tracked):
     p = Path(path)
     assert p.name not in {"local.properties", "google-services.json", ".env"}, f"Secret/config file tracked: {path}"
     assert p.suffix not in {".jks", ".keystore", ".p12", ".pem"}, f"Key file tracked: {path}"
-    if p.suffix in {".kt", ".kts", ".xml", ".toml", ".properties", ".yml", ".yaml", ".json"}:
+    if p.suffix in {".kt", ".kts", ".xml", ".toml", ".properties", ".yml", ".yaml", ".json", ".mjs", ".js", ".ts", ".rules"}:
         content = (root / p).read_text(encoding="utf-8")
         assert not re.search(r"(?:sk-[A-Za-z0-9_-]{24,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35})", content), f"Potential credential in {path}"
 print("FP-03 wrapper, no permissions/backup, no release workflow, pinned actions, direct dependencies and tracked-secret checks passed")
