@@ -47,6 +47,7 @@ jobs:
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
             ci-results/
+            app/build/room-schemas/
           if-no-files-found: warn
           retention-days: 7
 
