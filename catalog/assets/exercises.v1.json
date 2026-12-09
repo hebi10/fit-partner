@@ -1,0 +1,2672 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.0.0-draft",
+  "releaseReady": false,
+  "reviewNote": "개별 자세·분류·제한 태그·대체 가능성 전문가 검수 전. 운동 처방·의학적 안전 인증 아님. 출처는 참고 라이브러리 및 일반 안전 원칙이며 개별 출처 매핑은 검수 단계 필요.",
+  "sources": [
+    {
+      "id": "ace-library",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/",
+      "purpose": "종목 분류 및 동작 참고, 원문·사진 복제하지 않음"
+    },
+    {
+      "id": "mayo-safety",
+      "url": "https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/weight-training/art-20045842",
+      "purpose": "일반적 운동 기술·통증 중단 원칙"
+    }
+  ],
+  "restrictions": [
+    "shoulder",
+    "elbow",
+    "wrist",
+    "hip",
+    "knee",
+    "ankle",
+    "lower_back"
+  ],
+  "exercises": [
+    {
+      "id": "bench-press",
+      "name": "벤치프레스",
+      "aliases": [
+        "Barbell bench press"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "barbell",
+        "bench",
+        "rack"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "보조 장치 또는 보조자를 확보하고 발을 안정적으로 둔 채 통제된 범위에서 바를 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "dumbbell-bench-press",
+        "machine-chest-press",
+        "push-up",
+        "incline-push-up",
+        "knee-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-bench-press",
+      "name": "덤벨 벤치프레스",
+      "aliases": [
+        "Dumbbell bench press"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "덤벨을 좌우 균형 있게 움직이고 어깨가 불편한 범위까지 내리지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "machine-chest-press",
+        "push-up",
+        "incline-push-up",
+        "knee-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-chest-press",
+      "name": "체스트 프레스 머신",
+      "aliases": [
+        "Machine chest press"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "chest_press_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "좌석 높이와 손잡이 위치를 맞추고 등을 패드에 지지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "dumbbell-bench-press",
+        "push-up",
+        "incline-push-up",
+        "knee-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "push-up",
+      "name": "푸시업",
+      "aliases": [
+        "Push-up"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [],
+      "difficulty": "intermediate",
+      "cues": [
+        "몸통의 정렬을 유지하고 손과 팔꿈치에 불편이 없는 범위에서 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "dumbbell-bench-press",
+        "machine-chest-press",
+        "incline-push-up",
+        "knee-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "incline-push-up",
+      "name": "인클라인 푸시업",
+      "aliases": [
+        "Incline push-up"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "stable_platform"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "움직이지 않는 높은 지지대를 사용하고 몸을 한 줄로 유지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "dumbbell-bench-press",
+        "machine-chest-press",
+        "push-up",
+        "knee-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "knee-push-up",
+      "name": "무릎 푸시업",
+      "aliases": [
+        "Knee push-up"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "무릎을 편안하게 지지하고 몸통이 처지지 않게 천천히 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "knee"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "dumbbell-bench-press",
+        "machine-chest-press",
+        "push-up",
+        "incline-push-up",
+        "incline-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "incline-dumbbell-press",
+      "name": "인클라인 덤벨 프레스",
+      "aliases": [
+        "Incline dumbbell press"
+      ],
+      "movement": "horizontal_push",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "벤치에 몸을 안정적으로 지지하고 통증 없는 가동 범위를 유지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bench-press",
+        "dumbbell-bench-press",
+        "machine-chest-press",
+        "push-up",
+        "incline-push-up",
+        "knee-push-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-shoulder-press",
+      "name": "숄더 프레스 머신",
+      "aliases": [
+        "Machine shoulder press"
+      ],
+      "movement": "vertical_push",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "shoulder_press_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "등받이와 좌석을 조절하고 허리를 과도하게 젖히지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "seated-dumbbell-press",
+        "standing-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "seated-dumbbell-press",
+      "name": "시티드 덤벨 숄더 프레스",
+      "aliases": [
+        "Seated dumbbell shoulder press"
+      ],
+      "movement": "vertical_push",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "좌우 균형을 유지하고 허리를 꺾어 중량을 밀지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "machine-shoulder-press",
+        "standing-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "standing-dumbbell-press",
+      "name": "스탠딩 덤벨 숄더 프레스",
+      "aliases": [
+        "Standing dumbbell press"
+      ],
+      "movement": "vertical_push",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "몸통을 안정적으로 유지하고 반동 없이 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "machine-shoulder-press",
+        "seated-dumbbell-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "cable-fly",
+      "name": "케이블 플라이",
+      "aliases": [
+        "Cable fly"
+      ],
+      "movement": "chest_fly",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "cable"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "팔꿈치 각도를 편안하게 유지하고 어깨를 과도하게 뒤로 보내지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow"
+      ],
+      "substituteIds": [
+        "pec-deck",
+        "dumbbell-fly"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "pec-deck",
+      "name": "펙덱 플라이",
+      "aliases": [
+        "Pec deck"
+      ],
+      "movement": "chest_fly",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "pec_deck_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "좌석을 맞추고 관절에 부담이 없는 범위에서 손잡이를 모읍니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow"
+      ],
+      "substituteIds": [
+        "cable-fly",
+        "dumbbell-fly"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-fly",
+      "name": "덤벨 플라이",
+      "aliases": [
+        "Dumbbell fly"
+      ],
+      "movement": "chest_fly",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "가벼운 중량부터 사용하고 팔을 통제할 수 있는 범위만 이용합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "cable-fly",
+        "pec-deck"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "lat-pulldown",
+      "name": "랫풀다운",
+      "aliases": [
+        "Lat pulldown"
+      ],
+      "movement": "vertical_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "lat_pulldown_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "몸통을 흔들지 않고 손잡이를 몸 앞쪽으로 당깁니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "neutral-grip-pulldown",
+        "assisted-pull-up",
+        "pull-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "neutral-grip-pulldown",
+      "name": "뉴트럴 그립 랫풀다운",
+      "aliases": [
+        "Neutral-grip pulldown"
+      ],
+      "movement": "vertical_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "lat_pulldown_machine",
+        "neutral_handle"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "편한 손잡이 폭을 사용하고 반동 없이 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "lat-pulldown",
+        "assisted-pull-up",
+        "pull-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "assisted-pull-up",
+      "name": "어시스트 풀업",
+      "aliases": [
+        "Assisted pull-up"
+      ],
+      "movement": "vertical_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "assisted_pullup_machine"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "기구의 도움량을 조절하고 올라가고 내려오는 움직임을 모두 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "lat-pulldown",
+        "neutral-grip-pulldown",
+        "pull-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "pull-up",
+      "name": "풀업",
+      "aliases": [
+        "Pull-up"
+      ],
+      "movement": "vertical_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "안전한 높이에서 바를 잡고 몸을 흔들어 반복하지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "lat-pulldown",
+        "neutral-grip-pulldown",
+        "assisted-pull-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "seated-cable-row",
+      "name": "시티드 케이블 로우",
+      "aliases": [
+        "Seated cable row"
+      ],
+      "movement": "horizontal_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "cable_row_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "몸통을 앞뒤로 크게 흔들지 않고 손잡이를 당깁니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "chest-supported-row",
+        "machine-row",
+        "one-arm-dumbbell-row",
+        "band-row"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "chest-supported-row",
+      "name": "체스트 서포티드 로우",
+      "aliases": [
+        "Chest-supported row"
+      ],
+      "movement": "horizontal_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "가슴을 벤치에 지지하고 양쪽 팔의 움직임을 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "seated-cable-row",
+        "machine-row",
+        "one-arm-dumbbell-row",
+        "band-row"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-row",
+      "name": "로우 머신",
+      "aliases": [
+        "Machine row"
+      ],
+      "movement": "horizontal_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "row_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "패드와 좌석을 맞춘 뒤 몸통을 안정적으로 유지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "seated-cable-row",
+        "chest-supported-row",
+        "one-arm-dumbbell-row",
+        "band-row"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "one-arm-dumbbell-row",
+      "name": "원암 덤벨 로우",
+      "aliases": [
+        "One-arm dumbbell row"
+      ],
+      "movement": "horizontal_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "안정된 지지 자세에서 몸통을 회전시키지 않고 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "seated-cable-row",
+        "chest-supported-row",
+        "machine-row",
+        "band-row"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "band-row",
+      "name": "밴드 로우",
+      "aliases": [
+        "Resistance band row"
+      ],
+      "movement": "horizontal_pull",
+      "muscles": [
+        "back"
+      ],
+      "equipment": [
+        "band",
+        "safe_anchor"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "밴드의 상태와 고정점을 확인하고 천천히 당깁니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "seated-cable-row",
+        "chest-supported-row",
+        "machine-row",
+        "one-arm-dumbbell-row"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "bodyweight-squat",
+      "name": "맨몸 스쿼트",
+      "aliases": [
+        "Bodyweight squat"
+      ],
+      "movement": "squat",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "발을 안정적으로 지지하고 편안한 깊이까지만 앉았다 일어납니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "goblet-squat",
+        "barbell-back-squat",
+        "chair-squat",
+        "leg-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "goblet-squat",
+      "name": "고블릿 스쿼트",
+      "aliases": [
+        "Goblet squat"
+      ],
+      "movement": "squat",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "중량을 몸 가까이에 두고 균형을 유지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back",
+        "wrist"
+      ],
+      "substituteIds": [
+        "bodyweight-squat",
+        "barbell-back-squat",
+        "chair-squat",
+        "leg-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "barbell-back-squat",
+      "name": "바벨 백 스쿼트",
+      "aliases": [
+        "Barbell back squat"
+      ],
+      "movement": "squat",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "difficulty": "advanced",
+      "cues": [
+        "랙과 세이프티를 확인하고 적절한 감독 없이 무거운 중량을 시도하지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "bodyweight-squat",
+        "goblet-squat",
+        "chair-squat",
+        "leg-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "chair-squat",
+      "name": "의자 스쿼트",
+      "aliases": [
+        "Chair squat"
+      ],
+      "movement": "squat",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "stable_chair"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "고정된 의자를 사용하고 천천히 앉고 일어나는 동작을 수행합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "bodyweight-squat",
+        "goblet-squat",
+        "barbell-back-squat",
+        "leg-press"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "leg-press",
+      "name": "레그 프레스",
+      "aliases": [
+        "Leg press"
+      ],
+      "movement": "squat",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "leg_press_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "안전 잠금 장치를 확인하고 골반이 패드에서 들리지 않는 범위로 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "bodyweight-squat",
+        "goblet-squat",
+        "barbell-back-squat",
+        "chair-squat"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "reverse-lunge",
+      "name": "리버스 런지",
+      "aliases": [
+        "Reverse lunge"
+      ],
+      "movement": "lunge",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [],
+      "difficulty": "intermediate",
+      "cues": [
+        "뒤로 한 발을 옮기고 균형이 유지되는 범위에서 천천히 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "split-squat",
+        "supported-split-squat",
+        "step-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "split-squat",
+      "name": "스플릿 스쿼트",
+      "aliases": [
+        "Split squat"
+      ],
+      "movement": "lunge",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [],
+      "difficulty": "intermediate",
+      "cues": [
+        "앞뒤 발을 안정적으로 배치하고 몸통이 흔들리지 않게 합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "reverse-lunge",
+        "supported-split-squat",
+        "step-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "supported-split-squat",
+      "name": "지지 스플릿 스쿼트",
+      "aliases": [
+        "Supported split squat"
+      ],
+      "movement": "lunge",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "stable_support"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "안정된 지지대를 사용하고 균형과 편안한 깊이를 우선합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "reverse-lunge",
+        "split-squat",
+        "step-up"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "step-up",
+      "name": "스텝업",
+      "aliases": [
+        "Step-up"
+      ],
+      "movement": "lunge",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "stable_platform"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "미끄러지지 않는 낮은 발판을 사용하고 천천히 올라가고 내려옵니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "reverse-lunge",
+        "split-squat",
+        "supported-split-squat"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-rdl",
+      "name": "덤벨 루마니안 데드리프트",
+      "aliases": [
+        "Dumbbell Romanian deadlift"
+      ],
+      "movement": "hinge",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "중량을 몸 가까이에 두고 엉덩이를 뒤로 보내는 움직임을 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back",
+        "wrist"
+      ],
+      "substituteIds": [
+        "barbell-rdl",
+        "bodyweight-hip-hinge"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "barbell-rdl",
+      "name": "바벨 루마니안 데드리프트",
+      "aliases": [
+        "Barbell Romanian deadlift"
+      ],
+      "movement": "hinge",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "difficulty": "advanced",
+      "cues": [
+        "가벼운 중량과 감독을 우선하고 허리 정렬이 무너지기 전 멈춥니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back",
+        "wrist"
+      ],
+      "substituteIds": [
+        "dumbbell-rdl",
+        "bodyweight-hip-hinge"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "bodyweight-hip-hinge",
+      "name": "맨몸 힙 힌지",
+      "aliases": [
+        "Bodyweight hip hinge"
+      ],
+      "movement": "hinge",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "엉덩이를 뒤로 보내고 통제할 수 있는 범위에서 돌아옵니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "dumbbell-rdl",
+        "barbell-rdl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "glute-bridge",
+      "name": "글루트 브리지",
+      "aliases": [
+        "Glute bridge"
+      ],
+      "movement": "hip_extension",
+      "muscles": [
+        "glutes"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "바닥에 발을 지지하고 허리를 과도하게 젖히지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "hip-thrust",
+        "machine-hip-thrust"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "hip-thrust",
+      "name": "힙 쓰러스트",
+      "aliases": [
+        "Hip thrust"
+      ],
+      "movement": "hip_extension",
+      "muscles": [
+        "glutes"
+      ],
+      "equipment": [
+        "barbell",
+        "bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "벤치의 안정성과 중량 위치를 확인하고 통제된 범위에서 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "glute-bridge",
+        "machine-hip-thrust"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-hip-thrust",
+      "name": "힙 쓰러스트 머신",
+      "aliases": [
+        "Machine hip thrust"
+      ],
+      "movement": "hip_extension",
+      "muscles": [
+        "glutes"
+      ],
+      "equipment": [
+        "hip_thrust_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "패드와 안전 장치를 맞춘 뒤 골반을 안정적으로 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "glute-bridge",
+        "hip-thrust"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "leg-extension",
+      "name": "레그 익스텐션",
+      "aliases": [
+        "Leg extension"
+      ],
+      "movement": "knee_extension",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "leg_extension_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "기구 회전축과 무릎 위치를 맞추고 중량을 차지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "knee",
+        "hip"
+      ],
+      "substituteIds": [
+        "seated-knee-extension"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "seated-knee-extension",
+      "name": "시티드 맨몸 무릎 펴기",
+      "aliases": [
+        "Seated unloaded knee extension"
+      ],
+      "movement": "knee_extension",
+      "muscles": [
+        "quadriceps"
+      ],
+      "equipment": [
+        "stable_chair"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "안정된 의자에 앉아 통증 없는 범위에서 무릎을 천천히 펴고 내립니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "knee",
+        "hip"
+      ],
+      "substituteIds": [
+        "leg-extension"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "seated-leg-curl",
+      "name": "시티드 레그 컬",
+      "aliases": [
+        "Seated leg curl"
+      ],
+      "movement": "knee_flexion",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": [
+        "seated_leg_curl_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "패드 위치를 맞추고 반동 없이 무릎을 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "knee",
+        "hip"
+      ],
+      "substituteIds": [
+        "lying-leg-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "lying-leg-curl",
+      "name": "라잉 레그 컬",
+      "aliases": [
+        "Lying leg curl"
+      ],
+      "movement": "knee_flexion",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": [
+        "lying_leg_curl_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "골반을 패드에 지지하고 허리를 과하게 젖히지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "knee",
+        "hip",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "seated-leg-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "standing-calf-raise",
+      "name": "스탠딩 카프 레이즈",
+      "aliases": [
+        "Standing calf raise"
+      ],
+      "movement": "calf_raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": [
+        "stable_support"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "지지대를 잡고 발목을 천천히 움직이며 균형을 유지합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "ankle",
+        "knee"
+      ],
+      "substituteIds": [
+        "machine-calf-raise",
+        "dumbbell-calf-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-calf-raise",
+      "name": "카프 레이즈 머신",
+      "aliases": [
+        "Machine calf raise"
+      ],
+      "movement": "calf_raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": [
+        "calf_raise_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "기구 높이와 발 위치를 확인하고 반동 없이 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "ankle",
+        "knee"
+      ],
+      "substituteIds": [
+        "standing-calf-raise",
+        "dumbbell-calf-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-calf-raise",
+      "name": "덤벨 카프 레이즈",
+      "aliases": [
+        "Dumbbell calf raise"
+      ],
+      "movement": "calf_raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": [
+        "dumbbell",
+        "stable_support"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "지지대를 사용하고 중량과 균형을 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "ankle",
+        "knee",
+        "wrist"
+      ],
+      "substituteIds": [
+        "standing-calf-raise",
+        "machine-calf-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-curl",
+      "name": "덤벨 컬",
+      "aliases": [
+        "Dumbbell curl"
+      ],
+      "movement": "elbow_flexion",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "상체 반동 없이 팔을 굽히고 천천히 되돌립니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "hammer-curl",
+        "cable-curl",
+        "barbell-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "hammer-curl",
+      "name": "해머 컬",
+      "aliases": [
+        "Hammer curl"
+      ],
+      "movement": "elbow_flexion",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "손목을 편안하게 유지하고 몸통을 흔들지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "dumbbell-curl",
+        "cable-curl",
+        "barbell-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "cable-curl",
+      "name": "케이블 컬",
+      "aliases": [
+        "Cable curl"
+      ],
+      "movement": "elbow_flexion",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": [
+        "cable"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "팔의 위치를 안정적으로 유지하고 케이블을 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "dumbbell-curl",
+        "hammer-curl",
+        "barbell-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "barbell-curl",
+      "name": "바벨 컬",
+      "aliases": [
+        "Barbell curl"
+      ],
+      "movement": "elbow_flexion",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "상체를 뒤로 젖혀 중량을 올리지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "dumbbell-curl",
+        "hammer-curl",
+        "cable-curl"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "rope-pushdown",
+      "name": "로프 푸시다운",
+      "aliases": [
+        "Rope triceps pushdown"
+      ],
+      "movement": "elbow_extension",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": [
+        "cable",
+        "rope_handle"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "팔꿈치를 편안하게 몸 가까이에 두고 손잡이를 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "bar-pushdown",
+        "dumbbell-kickback"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "bar-pushdown",
+      "name": "바 푸시다운",
+      "aliases": [
+        "Bar triceps pushdown"
+      ],
+      "movement": "elbow_extension",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": [
+        "cable",
+        "bar_handle"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "손목과 팔꿈치에 불편이 없는 범위에서 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "rope-pushdown",
+        "dumbbell-kickback"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-kickback",
+      "name": "덤벨 킥백",
+      "aliases": [
+        "Dumbbell triceps kickback"
+      ],
+      "movement": "elbow_extension",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "안정된 지지 자세에서 가벼운 중량으로 팔꿈치 움직임을 통제합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "elbow",
+        "wrist",
+        "shoulder",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "rope-pushdown",
+        "bar-pushdown"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dumbbell-lateral-raise",
+      "name": "덤벨 레터럴 레이즈",
+      "aliases": [
+        "Dumbbell lateral raise"
+      ],
+      "movement": "shoulder_abduction",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "반동 없이 편안한 높이까지만 팔을 들어 올립니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "cable-lateral-raise",
+        "machine-lateral-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "cable-lateral-raise",
+      "name": "케이블 레터럴 레이즈",
+      "aliases": [
+        "Cable lateral raise"
+      ],
+      "movement": "shoulder_abduction",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "cable"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "몸통을 기울여 중량을 당기지 않고 천천히 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "dumbbell-lateral-raise",
+        "machine-lateral-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "machine-lateral-raise",
+      "name": "레터럴 레이즈 머신",
+      "aliases": [
+        "Machine lateral raise"
+      ],
+      "movement": "shoulder_abduction",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "lateral_raise_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "기구 패드 위치를 맞추고 편안한 범위를 사용합니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow"
+      ],
+      "substituteIds": [
+        "dumbbell-lateral-raise",
+        "cable-lateral-raise"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "reverse-pec-deck",
+      "name": "리버스 펙덱",
+      "aliases": [
+        "Reverse pec deck"
+      ],
+      "movement": "rear_delt",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "pec_deck_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "등과 어깨의 움직임을 통제하고 팔을 과도하게 뒤로 보내지 않습니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow"
+      ],
+      "substituteIds": [
+        "chest-supported-reverse-fly"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "chest-supported-reverse-fly",
+      "name": "벤치 리버스 플라이",
+      "aliases": [
+        "Chest-supported reverse fly"
+      ],
+      "movement": "rear_delt",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": [
+        "dumbbell",
+        "adjustable_bench"
+      ],
+      "difficulty": "intermediate",
+      "cues": [
+        "벤치에 몸을 지지하고 가벼운 중량으로 움직입니다."
+      ],
+      "breathing": "힘을 쓰는 구간에 숨을 내쉬고 돌아오는 구간에 자연스럽게 들이마십니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "substituteIds": [
+        "reverse-pec-deck"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "front-plank",
+      "name": "프런트 플랭크",
+      "aliases": [
+        "Forearm plank"
+      ],
+      "movement": "core_brace",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "숨을 참지 말고 자세가 무너지거나 통증이 생기면 멈춥니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "knee-plank",
+        "dead-bug",
+        "bird-dog"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "knee-plank",
+      "name": "무릎 플랭크",
+      "aliases": [
+        "Knee plank"
+      ],
+      "movement": "core_brace",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "무릎과 팔꿈치를 편안하게 지지하고 몸통을 안정적으로 유지합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "knee",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "front-plank",
+        "dead-bug",
+        "bird-dog"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "dead-bug",
+      "name": "데드 버그",
+      "aliases": [
+        "Dead bug"
+      ],
+      "movement": "core_brace",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "몸통을 편안하게 유지하며 팔다리를 통제된 범위에서 움직입니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "shoulder",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "front-plank",
+        "knee-plank",
+        "bird-dog"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "bird-dog",
+      "name": "버드 독",
+      "aliases": [
+        "Bird dog"
+      ],
+      "movement": "core_brace",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "intermediate",
+      "cues": [
+        "손과 무릎을 안정적으로 지지하고 균형이 유지되는 범위에서 움직입니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "wrist",
+        "shoulder",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "front-plank",
+        "knee-plank",
+        "dead-bug"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "side-plank",
+      "name": "사이드 플랭크",
+      "aliases": [
+        "Side plank"
+      ],
+      "movement": "core_lateral",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "intermediate",
+      "cues": [
+        "어깨를 안정적으로 지지하고 통증이나 자세 붕괴 시 종료합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "hip",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "bent-knee-side-plank"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "bent-knee-side-plank",
+      "name": "무릎 사이드 플랭크",
+      "aliases": [
+        "Bent-knee side plank"
+      ],
+      "movement": "core_lateral",
+      "muscles": [
+        "core"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "무릎과 팔꿈치를 편하게 지지하며 짧은 유지부터 시작합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "shoulder",
+        "elbow",
+        "knee",
+        "hip",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "side-plank"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "treadmill-walk",
+      "name": "트레드밀 걷기",
+      "aliases": [
+        "Treadmill walk"
+      ],
+      "movement": "cardio_low",
+      "muscles": [
+        "full_body"
+      ],
+      "equipment": [
+        "treadmill"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "기구 조작과 비상 정지 위치를 먼저 확인하고 대화 가능한 강도로 시작합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "substituteIds": [
+        "stationary-cycle",
+        "elliptical",
+        "level-walk"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "stationary-cycle",
+      "name": "고정식 자전거",
+      "aliases": [
+        "Stationary cycling"
+      ],
+      "movement": "cardio_low",
+      "muscles": [
+        "full_body"
+      ],
+      "equipment": [
+        "stationary_bike"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "안장 위치를 맞추고 편안한 저항부터 시작합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "lower_back"
+      ],
+      "substituteIds": [
+        "treadmill-walk",
+        "elliptical",
+        "level-walk"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "elliptical",
+      "name": "일립티컬",
+      "aliases": [
+        "Elliptical trainer"
+      ],
+      "movement": "cardio_low",
+      "muscles": [
+        "full_body"
+      ],
+      "equipment": [
+        "elliptical_machine"
+      ],
+      "difficulty": "beginner",
+      "cues": [
+        "승하차 시 균형을 확인하고 낮은 저항에서 시작합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle",
+        "shoulder"
+      ],
+      "substituteIds": [
+        "treadmill-walk",
+        "stationary-cycle",
+        "level-walk"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    },
+    {
+      "id": "level-walk",
+      "name": "평지 걷기",
+      "aliases": [
+        "Level walking"
+      ],
+      "movement": "cardio_low",
+      "muscles": [
+        "full_body"
+      ],
+      "equipment": [],
+      "difficulty": "beginner",
+      "cues": [
+        "미끄럽지 않은 평지를 선택하고 편안한 속도를 유지합니다."
+      ],
+      "breathing": "호흡을 자연스럽게 유지하며 숨을 참지 않습니다.",
+      "warnings": [
+        "통증·어지럼·호흡 곤란 등 위험 신호가 있으면 즉시 중단합니다.",
+        "기구별 사용법을 확인하고 무리한 중량·반복을 피합니다."
+      ],
+      "restrictionTags": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "substituteIds": [
+        "treadmill-walk",
+        "stationary-cycle",
+        "elliptical"
+      ],
+      "sourceRefs": [
+        "ace-library",
+        "mayo-safety"
+      ],
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewer": null
+    }
+  ]
+}
