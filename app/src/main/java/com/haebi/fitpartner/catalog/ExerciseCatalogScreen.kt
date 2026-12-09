@@ -7,6 +7,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,19 +104,29 @@ fun ExerciseCatalogScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 OutlinedButton(onClick={},enabled=false,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("루틴 적용 준비 중")}
             }
         } else {
-            if(!catalog.releaseReady) Text("개발용 운동 카탈로그입니다. 검수 전 종목은 실제 운동 안내·추천에 사용되지 않습니다.",style=MaterialTheme.typography.bodySmall,modifier=Modifier.testTag("catalog_draft_notice"))
-            OutlinedTextField(query,{query=it.take(100)},singleLine=true,label={Text("운동 이름 (한글·영문)")},modifier=Modifier.fillMaxWidth().testTag("catalog_query"))
-            FilterMenu("부위",muscle,all.flatMap{it.muscles}.distinct().sorted().map{it to (muscleLabels[it]?:it)},{muscle=it},"catalog_muscle")
-            FilterMenu("장비",equipment,all.flatMap{it.equipment}.distinct().sorted().map{it to (gearLabels[it]?:it)},{equipment=it},"catalog_equipment")
-            FilterMenu("난이도",difficulty,Difficulty.entries.map{it.wire to difficultyLabel(it)},{difficulty=it},"catalog_difficulty")
+            val focusManager = LocalFocusManager.current
             val results=remember(catalog,query,muscle,equipment,difficulty){catalog.search(query,muscle,equipment,difficulty?.let{Difficulty.parse(it)})}
-            Text("종목 ${results.size}개",style=MaterialTheme.typography.labelLarge,modifier=Modifier.testTag("catalog_count"))
-            if(results.isEmpty()) {
-                Text("검색 결과가 없습니다.",modifier=Modifier.testTag("catalog_empty"))
-                TextButton(onClick={query="";muscle=null;equipment=null;difficulty=null}){Text("검색 초기화")}
-            } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("catalog_results"),contentPadding=PaddingValues(bottom=16.dp)){
-                items(results,key={it.id}){ item ->
-                    Column(Modifier.fillMaxWidth().clickable{selectedId=item.id}.heightIn(min=64.dp).padding(vertical=12.dp).testTag("catalog_item_"+item.id),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("catalog_results"),
+                verticalArrangement=Arrangement.spacedBy(8.dp), contentPadding=PaddingValues(bottom=16.dp)) {
+                item {
+                    if(!catalog.releaseReady) Text("개발용 운동 카탈로그입니다. 검수 전 종목은 실제 운동 안내·추천에 사용되지 않습니다.",style=MaterialTheme.typography.bodySmall,modifier=Modifier.testTag("catalog_draft_notice"))
+                }
+                item {
+                    OutlinedTextField(query,{query=it.take(100)},singleLine=true,label={Text("운동 이름 (한글·영문)")},
+                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focusManager.clearFocus()}),
+                        modifier=Modifier.fillMaxWidth().testTag("catalog_query"))
+                }
+                item { FilterMenu("부위",muscle,all.flatMap{it.muscles}.distinct().sorted().map{it to (muscleLabels[it]?:it)},{muscle=it},"catalog_muscle") }
+                item { FilterMenu("장비",equipment,all.flatMap{it.equipment}.distinct().sorted().map{it to (gearLabels[it]?:it)},{equipment=it},"catalog_equipment") }
+                item { FilterMenu("난이도",difficulty,Difficulty.entries.map{it.wire to difficultyLabel(it)},{difficulty=it},"catalog_difficulty") }
+                item { Text("종목 ${results.size}개",style=MaterialTheme.typography.labelLarge,modifier=Modifier.testTag("catalog_count")) }
+                if(results.isEmpty()) {
+                    item {
+                        Text("검색 결과가 없습니다.",modifier=Modifier.testTag("catalog_empty"))
+                        TextButton(onClick={query="";muscle=null;equipment=null;difficulty=null}){Text("검색 초기화")}
+                    }
+                } else items(results,key={it.id}){ item ->
+                    Column(Modifier.fillMaxWidth().clickable{focusManager.clearFocus();selectedId=item.id}.heightIn(min=64.dp).padding(vertical=12.dp).testTag("catalog_item_"+item.id),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text(item.name,style=MaterialTheme.typography.titleMedium)
                         Text(item.description(),style=MaterialTheme.typography.bodySmall)
                         Text(item.gearText(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

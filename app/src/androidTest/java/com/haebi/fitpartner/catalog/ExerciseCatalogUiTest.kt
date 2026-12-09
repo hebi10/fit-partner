@@ -16,13 +16,16 @@ class ExerciseCatalogUiTest {
         compose.waitUntil(10000){compose.onAllNodesWithTag("catalog_query").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("catalog_draft_notice").assertExists()
         compose.onNodeWithTag("catalog_query").performTextInput("벤치프레스")
-        compose.waitUntil(5000){compose.onAllNodesWithTag("catalog_item_bench-press").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("catalog_query").performImeAction()
+        compose.onNodeWithTag("catalog_results").performScrollToNode(hasTestTag("catalog_item_bench-press"))
         compose.onNodeWithTag("catalog_item_bench-press").performClick()
         compose.onNodeWithTag("catalog_detail").assertExists()
         compose.onNodeWithTag("catalog_guidance_locked").assertExists()
         compose.onNodeWithTag("catalog_back").performClick()
         compose.onNodeWithTag("catalog_query").performTextClearance()
         compose.onNodeWithTag("catalog_query").performTextInput("no-such-exercise")
+        compose.onNodeWithTag("catalog_query").performImeAction()
+        compose.onNodeWithTag("catalog_results").performScrollToNode(hasTestTag("catalog_empty"))
         compose.onNodeWithTag("catalog_empty").assertExists()
     }
 }
