@@ -49,7 +49,7 @@ test('profile handler uses verified UID, not request body',async()=>{
 });
 const ctx={startDate:'2026-12-09',weeklyDays:3,catalogReleaseReady:true,eligibleExercises:[{id:'exercise-a',reviewed:true,cueIds:['exercise-a:cue:1']}]};
 const exercise={exerciseId:'exercise-a',sets:2,repRange:[8,10],restSec:90,cueIds:['exercise-a:cue:1'],targetRpe:6};
-const plan=()=>({schemaVersion:1,planId:'fixture-plan',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+String(9+i),type:[0,2,4].includes(i)?'workout':'rest',exercises:[0,2,4].includes(i)?[structuredClone(exercise)]:[]})),warnings:[],rationale:'Synthetic test only'});
+const plan=()=>({schemaVersion:1,planId:'fixture-plan',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+String(9+i).padStart(2,'0'),type:[0,2,4].includes(i)?'workout':'rest',exercises:[0,2,4].includes(i)?[structuredClone(exercise)]:[]})),warnings:[],rationale:'Synthetic test only'});
 test('exact seven days and reviewed eligible exercise IDs',()=>{
   assert.deepEqual(validatePlanResult(plan(),ctx),plan());
   throwsCode(()=>validatePlanResult(plan(),{...ctx,catalogReleaseReady:false}),'reviewed_catalog_required');
