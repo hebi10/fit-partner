@@ -16,3 +16,8 @@ Firebase Admin ID token(폐기 포함)과 App Check 검증, 서버 전용 entitl
 - 외부 provider 없이 synthetic preview만 허용하는 함수형 gateway. HTTP listener, 실제 API Key, 운영 모델, 실제 원가·부하·App Check 검증은 없음. `/v1/trial/start`는 실제 계획 저장 계약이 준비될 때까지 거부.
 - 개발 에뮬레이터: Node24/JDK21, `cd server && npm install --ignore-scripts --no-audit --no-fund && npm run test:emulator`. `firebase-admin@14.5.1`, `firebase-tools@15.22.3` 정확한 직접 버전. CI에서 생성된 잠금 파일을 검토·확정해야 하며 아직 운영 의존성 lock/audit 완료 아님. CLI는 demo project로 emulators:exec만 실행. 실제 Firebase/Google Play 변경 및 AI 과금 없음.
 - 공식: https://firebase.google.com/docs/auth/admin/verify-id-tokens ; https://firebase.google.com/docs/firestore/manage-data/transactions ; https://firebase.google.com/docs/firestore/security/test-rules-emulator ; https://firebase.google.com/support/release-notes/admin/node
+
+## FP-05C API 계약 및 개발용 프로필 영속화
+- 별도 모듈에서 사용자 인증 UID를 사용한 GET/POST /v1/profile 함수형 핸들러, 서버 검증 및 Firestore transaction 기반 revision 충돌/동의 철회 전체 필드 교체. 운영 배포나 HTTP listener, 실제 entitlement 설정과 연결하지 않음. 기존 client rules deny-all 유지.
+- 7일·3/4일 플랜 JSON 스키마, 날짜·운동 ID·검수 카탈로그·장비/제한 필터 이후 허용 ID/정해진 cue·수치 범위 검증. AI 전달용 최소 plan 입력은 UID·신체 측정·제한 부위 원문·메일·토큰 제외. 모델 자유 문구는 독립 안전 검토가 필요하고, 위험/불명확 증상에서는 정상 운동 계속 응답 거부. 검수된 카탈로그 및 실제 안전 평가 전 호출/체험 활성화 금지. 실제 AI provider, 운영 ledger, server-side consent linkage, 체험 plan 원자 저장·정산, lock/audit 및 실제 원가 검증은 후속.
+- 추가 오프라인 테스트 7건, 실제 Firestore 프로필 transaction 테스트 1건 작성. 모두 합성 fixture. 현재 PR의 CI 결과를 확인해야 한다.
