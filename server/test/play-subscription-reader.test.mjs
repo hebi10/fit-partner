@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {normalizePlaySubscription,createPlaySubscriptionReader,subscriptionRecheckHint} from '../core/play-subscription-reader.mjs';
 
 const now=Date.parse('2026-12-09T00:00:00Z');
-const config={packageName:'com.haebi.fitpartner',productId:'fixture-monthly',basePlanId:'monthly',accountDigest:'a'.repeat(64)};
+const config={packageName:'com.haebi.fitpartner',productId:'fixture_monthly',basePlanId:'monthly',accountDigest:'a'.repeat(64)};
 const token='fixture_purchase_reference_1234';
 const tokenDigest=createHash('sha256').update(token).digest('hex');
 const raw=()=>({kind:'androidpublisher#subscriptionPurchaseV2',startTime:'2026-12-08T00:00:00Z',
