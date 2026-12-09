@@ -18,6 +18,8 @@ android {
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Canonical exercise data: preserve FP-06C asset path.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("catalog/assets"))
     buildFeatures { compose = true; buildConfig = true }
     if (providers.gradleProperty("fpAuthEmulatorTest").orNull == "true") {
         sourceSets.getByName("androidTest").java.srcDir("src/authEmulatorTest/java")
