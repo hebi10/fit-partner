@@ -15,6 +15,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedButton
+import com.haebi.fitpartner.catalog.ExerciseCatalogScreen
+import com.haebi.fitpartner.health.HealthPreviewEntry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,22 +52,27 @@ private fun AppTab.ui(): TabUi = when (this) {
 fun FitPartnerApp(model: ShellViewModel = viewModel()) {
     val key by model.selectedKey.collectAsStateWithLifecycle()
     val selected = AppTab.fromKey(key)
-    BackHandler(enabled = selected != AppTab.default) { model.backToDefault() }
+    var showCatalog by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = !showCatalog && selected != AppTab.default) { model.backToDefault() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                FoundationScreen(selected, Modifier.widthIn(max = 720.dp).fillMaxWidth())
+                if (showCatalog && selected == AppTab.WORKOUT) {
+                    ExerciseCatalogScreen(onClose = { showCatalog = false }, modifier = Modifier.widthIn(max = 720.dp).fillMaxSize())
+                } else {
+                    FoundationScreen(selected, Modifier.widthIn(max = 720.dp).fillMaxWidth(), onOpenCatalog = if (selected == AppTab.WORKOUT) ({ showCatalog = true }) else null)
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                FitPartnerNavigation(selected, model::select, Modifier.widthIn(max = 720.dp).fillMaxWidth())
+                FitPartnerNavigation(selected, { showCatalog = false; model.select(it) }, Modifier.widthIn(max = 720.dp).fillMaxWidth())
             }
         }
     }
 }
 
 @Composable
-private fun FoundationScreen(tab: AppTab, modifier: Modifier = Modifier) {
+private fun FoundationScreen(tab: AppTab, modifier: Modifier = Modifier, onOpenCatalog: (() -> Unit)? = null) {
     val ui = tab.ui()
     Column(
         modifier.testTag("screen_" + tab.key).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -82,6 +93,10 @@ private fun FoundationScreen(tab: AppTab, modifier: Modifier = Modifier) {
                 Text(stringResource(ui.summary), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(ui.detail), style = MaterialTheme.typography.bodyMedium)
             }
+        }
+        if (tab == AppTab.STATUS) HealthPreviewEntry()
+        onOpenCatalog?.let { action ->
+            OutlinedButton(onClick = action, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_catalog")) { Text("운동 종목 검색") }
         }
         Text(stringResource(R.string.foundation_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.foundation_version), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
