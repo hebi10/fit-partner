@@ -1,6 +1,7 @@
 package com.haebi.fitpartner.onboarding
 
 import androidx.activity.compose.BackHandler
+import com.haebi.fitpartner.photos.AuthenticatedPhotoEntry
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -114,6 +115,7 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
                         Text("현재 개발 단계에서는 정보가 서버에 저장되거나 무료 체험이 시작되지 않습니다. 실제 플랜 저장 성공 이후에만 체험이 시작됩니다.")
                         MainButton("입력 검증","onboarding_review_submit",model::review)
                         if(state.reviewed) Text("입력 검증 완료 · 서버 연결 준비 중",modifier=Modifier.testTag("onboarding_reviewed"))
+                        state.fixturePhotoOwner?.let{owner->AuthenticatedPhotoEntry(owner)}
                     }
                 }
                 if(state.issues.isNotEmpty()) {
