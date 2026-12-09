@@ -18,6 +18,8 @@ android {
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Canonical catalog shared by the Node validator and Android assets; no copied snapshot.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("catalog/assets"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
