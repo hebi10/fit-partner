@@ -6,12 +6,17 @@ import {RuntimeBillingSync,createBillingRefreshHandler} from './billing-sync.mjs
 import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profile.mjs';
 import {fail} from './runtime-contract.mjs';
 import {RuntimeRateLimiter} from './rate-limit.mjs';
+import {RuntimePrivateMedia,createPrivateObjectStore} from './private-media.mjs';
+import {RuntimeMediaPublication} from './media-publication.mjs';
+import {RuntimeMealPhotoLedger,createMealPhotoHandler} from './meal-photo-ledger.mjs';
+import {createOpenAiMealPhotoProvider} from './openai-meal-photo.mjs';
+import {exact} from './runtime-contract.mjs';
 
 /** Server composition root. Does NOT initialize Firebase, listen on a port or enable paid operations.
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
  * HTTPS, per-route rate limiting and explicit operator configuration.
  */
-export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,clock=()=>Date.now()}={}){
+export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
   const limiter=new RuntimeRateLimiter(db,{clock});
   const gated=scope=>async headers=>{
@@ -29,7 +34,53 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     const reader=createPlaySubscriptionReader({getAccessToken:play?.getAccessToken,getRevocationStatus:play?.getRevocationStatus,clock});
     billingRefresh=createBillingRefreshHandler({verifyIdentity:gated('billing'),sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,clock})});
   }
+  let privateMedia=null,publication=null,meal=null;
+  if(features.privateMedia===true){
+    const objects=createPrivateObjectStore(media?.bucket);
+    privateMedia=new RuntimePrivateMedia(db,{objects,clock});
+    if(features.mediaPublication===true)publication=new RuntimeMediaPublication(db,{objects,clock,verifyModerator:media?.verifyModerator});
+    if(features.mealPhoto===true){
+      if(pricing?.globalMonthlyBudgetMilliKrw!==mealPhotoPricing?.globalMonthlyBudgetMilliKrw)fail(503,'shared_ai_budget_required');
+      meal=createMealPhotoHandler({verifyIdentity:gated('mealPhoto'),ledger:new RuntimeMealPhotoLedger(db,{pricing:mealPhotoPricing,billing,clock}),
+        objects,provider:createOpenAiMealPhotoProvider({enabled:true,pricing:mealPhotoPricing,getApiKey:secrets?.readOpenAiKey})});
+    }
+  }else if(features.mediaPublication===true||features.mealPhoto===true)fail(503,'private_media_required');
   return async request=>{
+    if(request?.path==='/v1/ai/meal-photo'){
+      if(!meal)fail(503,'photo_ai_disabled');return meal(request);
+    }
+    if(request?.path?.startsWith('/v1/media/')){
+      if(!privateMedia)fail(503,'private_media_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const uid=await gated('photo')(request.headers),b=request.body;
+      switch(request.path){
+       case '/v1/media/consent':return privateMedia.consent(uid,b);
+       case '/v1/media/upload':return privateMedia.upload(uid,b);
+       case '/v1/media/read':if(!exact(b,['photoId']))fail(400,'invalid_photo_request');return privateMedia.read(uid,b.photoId);
+       case '/v1/media/remove':if(!exact(b,['photoId','expectedRevision']))fail(400,'invalid_photo_request');return privateMedia.remove(uid,b.photoId,b.expectedRevision);
+       case '/v1/media/list':if(!exact(b,[]))fail(400,'invalid_photo_request');return privateMedia.list(uid);
+       default:fail(404,'unknown_route');
+      }
+    }
+    if(request?.path?.startsWith('/v1/community-media/')){
+      if(!publication)fail(503,'media_publication_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const admin=['/v1/community-media/review','/v1/community-media/review-read','/v1/community-media/queue'].includes(request.path);
+      const uid=await gated(admin?'moderator':'community')(request.headers),b=request.body;
+      switch(request.path){
+       case '/v1/community-media/consent':return publication.consent(uid,b);
+       case '/v1/community-media/submit':return publication.submit(uid,b);
+       case '/v1/community-media/review':return publication.review(uid,b);
+       case '/v1/community-media/review-read':if(!exact(b,['postId']))fail(400,'invalid_post_request');return publication.reviewRead(uid,b.postId);
+       case '/v1/community-media/read':if(!exact(b,['postId','includeImage'])||typeof b.includeImage!=='boolean')fail(400,'invalid_post_request');return publication.read(uid,b.postId,{includeImage:b.includeImage});
+       case '/v1/community-media/feed':return publication.feed(uid,b);
+       case '/v1/community-media/queue':return publication.queue(uid,b);
+       case '/v1/community-media/withdraw':return publication.withdraw(uid,b);
+       case '/v1/community-media/report':return publication.report(uid,b);
+       case '/v1/community-media/block':return publication.block(uid,b);
+       default:fail(404,'unknown_route');
+      }
+    }
     if(request?.path==='/v1/profile'){
       if(!profile)fail(503,'profile_runtime_disabled');
       return profile(request);

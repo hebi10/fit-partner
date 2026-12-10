@@ -94,6 +94,15 @@ export class RuntimePrivateMedia{
   });
   return {...publicPhoto(row),imageBase64:bytes.toString('base64')};
  }
+ async list(uid){
+  const owner=ownerKey(uid);
+  const account=rowData(await accountRef(this.#db,owner).get());
+  if(!account||account.ownerKey!==owner)fail(404,'account_not_found');
+  // Include hidden staging/deletion state so the owner can inspect and retry a deletion.
+  const results=await this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101).get();
+  if(results.size>100)fail(503,'photo_capacity_integrity_error');
+  return results.docs.map(d=>publicPhoto(d.data())).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+ }
  async remove(uid,id,expectedRevision){
   if(!validInt(expectedRevision,1))fail(400,'invalid_photo_revision');
   const owner=ownerKey(uid),ref=photoRef(this.#db,id),quotaRef=this.#db.doc('runtimePhotoQuota/'+owner),aRef=accountRef(this.#db,owner);

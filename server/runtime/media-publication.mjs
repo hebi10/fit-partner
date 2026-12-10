@@ -81,6 +81,36 @@ export class RuntimeMediaPublication{
   await this.#db.runTransaction(async tx=>{const next=await this.#visible(tx,viewer,id);if(next.p.revision!==p.revision)fail(404,'publication_not_found')});
   return {...view,imageBase64:bytes.toString('base64')};
  }
+ #page(input){
+  if(!exact(input,['cursor','limit'])||!validInt(input.limit,1,30)||
+   (input.cursor!==null&&(!exact(input.cursor,['at','id'])||!validInt(input.cursor.at,0,Number.MAX_SAFE_INTEGER)||!postId(input.cursor.id))))fail(400,'invalid_publication_page');
+  return input;
+ }
+ async #query(states,input){
+  let q=this.#db.collection('runtimePublications').where('state','in',states).orderBy('createdAt','desc').orderBy('id','asc');
+  if(input.cursor)q=q.startAfter(input.cursor.at,input.cursor.id);
+  const page=await q.limit(input.limit).get(),last=page.docs.at(-1)?.data();
+  return {docs:page.docs,cursor:page.size===input.limit&&last?{at:last.createdAt,id:last.id}:null};
+ }
+ async feed(uid,input){
+  const viewer=ownerKey(uid);this.#page(input);
+  checkCommunity(row(await accountRef(this.#db,viewer).get()),viewer);
+  const page=await this.#query(['published'],input),items=[];
+  for(const d of page.docs){
+   try{items.push(await this.read(uid,d.id))}catch(e){if(e?.code!=='publication_not_found')throw e}
+  }
+  return {items,cursor:page.cursor};
+ }
+ async queue(uid,input){
+  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  const moderator=ownerKey(uid);this.#page(input);
+  const page=await this.#query(['pending_review','reported'],input),items=[];
+  for(const d of page.docs){
+   const p=d.data();if(p.owner!==moderator)items.push({id:p.id,revision:p.revision,state:p.state,createdAt:p.createdAt});
+  }
+  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  return {items,cursor:page.cursor};
+ }
  async reviewRead(uid,id){
   if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
   const owner=ownerKey(uid),ref=this.#post(id);
