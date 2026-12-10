@@ -25,6 +25,8 @@ import com.haebi.fitpartner.health.HealthPreviewEntry
 import com.haebi.fitpartner.report.ReportPreviewEntry
 import com.haebi.fitpartner.billing.ServicePreviewEntry
 import com.haebi.fitpartner.photos.PrivatePhotoPreviewEntry
+import com.haebi.fitpartner.runtime.RuntimeHome
+import com.haebi.fitpartner.runtime.RuntimeTabContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -53,7 +55,9 @@ private fun AppTab.ui(): TabUi = when (this) {
 }
 
 @Composable
-fun FitPartnerApp(model: ShellViewModel = viewModel()) {
+fun FitPartnerApp(model: ShellViewModel = viewModel(),runtimeHome:RuntimeHome?=null,
+    onEditProfile:()->Unit={},onRefreshAccount:()->Unit={},onLogout:()->Unit={},
+    accountRefreshing:Boolean=false,accountError:Boolean=false) {
     val key by model.selectedKey.collectAsStateWithLifecycle()
     val selected = AppTab.fromKey(key)
     var showCatalog by rememberSaveable { mutableStateOf(false) }
@@ -61,7 +65,10 @@ fun FitPartnerApp(model: ShellViewModel = viewModel()) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                if (showCatalog && selected == AppTab.WORKOUT) {
+                if(runtimeHome!=null) {
+                    RuntimeTabContent(selected,runtimeHome,Modifier.widthIn(max=720.dp).fillMaxWidth(),
+                        onEditProfile,onRefreshAccount,onLogout,accountRefreshing,accountError)
+                } else if (showCatalog && selected == AppTab.WORKOUT) {
                     ExerciseCatalogScreen(onClose = { showCatalog = false }, modifier = Modifier.widthIn(max = 720.dp).fillMaxSize())
                 } else {
                     FoundationScreen(selected, Modifier.widthIn(max = 720.dp).fillMaxWidth(), onOpenCatalog = if (selected == AppTab.WORKOUT) ({ showCatalog = true }) else null)
