@@ -16,3 +16,8 @@
 3. Play 실제 앱·상품 ID, 승인된 테스트 트랙과 구매/복원/RTDN/환불 검증. photo private storage·공개 철회 및 UGC 검토, 영양 추정.
 4. FP-02 최종 시안·상태/다크·실제 캡처 대조, API29/35/36·실기기 및 foldable/큰 글자/TalkBack, 개인정보 내보내기/삭제 및 정책 검토.
 5. 정확 main full regression/보안·license·비용 증빙 확인 후 FP-16 각 서명/배포 승인. 현재 서명·업로드·프로덕션 변경 금지.
+
+## 2026-12-10 실제 감사 및 보완
+- 최초 감사 #48449554560 artifact #16356460963의 npm-audit.json을 다운로드해 검토. high 6, moderate 14, critical 0. high package: basic-ftp, firebase-tools, get-uri, pac-proxy-agent, proxy-agent, tar. 다수는 같은 전이 경로의 영향 패키지이며 운영 앱이 공격받았다는 뜻 아님.
+- 감사가 제안한 공식 Firebase CLI v15.39.0(2026-12-10 00:55 UTC 게시)으로 정확 버전 갱신. 공식 release note의 Docker tar override 보안 수정 기준 8.1.2를 npm overrides로 정확 적용. 공식 https://github.com/firebase/firebase-tools/releases/tag/v15.39.0 . 앱 Kotlin/Compose/Room 및 Firebase Admin SDK 버전은 유지. Android Auth CI도 별도 임시 CLI 대신 같은 server/package.json에서 설치해 버전/override 불일치 제거. 모든 emulator/Android 테스트 및 npm audit 재검증 필요. 실제 운영 runtime 설치는 별도 lock으로 확정 필요.
+- audit summary는 패키지명·위험도·수정 후보·advisory URL만 기록하며 기존 audit exit code를 그대로 실패 조건으로 사용. lock 생성은 artifact이며 저장소 lock commit 미완료. Java 25 미만 지원이 차기 CLI v16에서 종료 예정이므로 향후 Firebase emulator Java runtime을 별도 검증 후 전환; 이번에는 Android JDK 17/서버 JDK 21 그대로 유지.

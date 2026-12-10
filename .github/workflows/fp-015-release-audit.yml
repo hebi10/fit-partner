@@ -53,7 +53,10 @@ jobs:
         working-directory: server
         run: |
           mkdir -p ../ci-results
-          npm audit --audit-level=high --json > ../ci-results/npm-audit.json
+          status=0
+          npm audit --audit-level=high --json > ../ci-results/npm-audit.json || status=$?
+          node ../ci/audit_summary.mjs ../ci-results/npm-audit.json
+          exit "$status"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         if: always()
         with:

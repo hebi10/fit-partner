@@ -21,3 +21,6 @@ Firebase Admin ID token(폐기 포함)과 App Check 검증, 서버 전용 entitl
 - 별도 모듈에서 사용자 인증 UID를 사용한 GET/POST /v1/profile 함수형 핸들러, 서버 검증 및 Firestore transaction 기반 revision 충돌/동의 철회 전체 필드 교체. 운영 배포나 HTTP listener, 실제 entitlement 설정과 연결하지 않음. 기존 client rules deny-all 유지.
 - 7일·3/4일 플랜 JSON 스키마, 날짜·운동 ID·검수 카탈로그·장비/제한 필터 이후 허용 ID/정해진 cue·수치 범위 검증. AI 전달용 최소 plan 입력은 UID·신체 측정·제한 부위 원문·메일·토큰 제외. 모델 자유 문구는 독립 안전 검토가 필요하고, 위험/불명확 증상에서는 정상 운동 계속 응답 거부. 검수된 카탈로그 및 실제 안전 평가 전 호출/체험 활성화 금지. 실제 AI provider, 운영 ledger, server-side consent linkage, 체험 plan 원자 저장·정산, lock/audit 및 실제 원가 검증은 후속.
 - 추가 오프라인 테스트 7건, 실제 Firestore 프로필 transaction 테스트 1건 작성. 모두 합성 fixture. 현재 PR의 CI 결과를 확인해야 한다.
+
+## FP-15A CLI 보안 보완 (2026-12-10)
+현재 개발용 CLI는 `server/package.json`의 firebase-tools 15.39.0 및 tar 8.1.2 override를 기준으로 한다. 이전 절의 15.22.3은 개발 이력이다. Android Auth CI도 같은 server package를 사용하며 실제 감사·계측 성공 확인 전 안전하다고 단정하지 않는다.
