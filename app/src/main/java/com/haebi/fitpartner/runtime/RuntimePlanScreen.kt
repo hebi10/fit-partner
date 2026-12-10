@@ -39,7 +39,7 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
 
 @Composable internal fun RuntimePlanControls(
     home:RuntimeHome,access:RuntimeRecordAccess,client:RuntimePlanClient,outerBusy:Boolean,onRefresh:()->Unit,
-    catalogOverride:ExerciseCatalog?=null
+    catalogOverride:ExerciseCatalog?=null,enableTts:Boolean=true
 ){
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
@@ -187,6 +187,6 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
         }
     }
     sessionDay?.takeIf{available&&authorized()}?.let{day->
-        key(day.sessionPlan.id){RuntimeGuidedSessionDialog(day,access,zone,onClose={sessionDay=null})}
+        key(day.sessionPlan.id){RuntimeGuidedSessionDialog(day,access,zone,onClose={sessionDay=null},enableTts=enableTts)}
     }
 }
