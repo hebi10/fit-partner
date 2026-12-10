@@ -80,6 +80,16 @@ export class FixturePurchaseRegistry {
     this.#rows.set(key,{owner,snapshot:structuredClone(snapshot),fingerprint,replaced:false});
     return {...decision,replay:false};
   }
+  // Trusted emulator snapshot only; never restore from an untrusted request.
+  exportSnapshot(){return structuredClone({schema:1,rows:[...this.#rows],current:[...this.#current]});}
+  static restoreSnapshot(value){
+    const registry=new FixturePurchaseRegistry();
+    if(value===null)return registry;
+    if(value?.schema!==1||!Array.isArray(value.rows)||!Array.isArray(value.current)||value.rows.length>500||value.current.length>500)
+      throw Error('Invalid internal purchase snapshot');
+    registry.#rows=new Map(structuredClone(value.rows));registry.#current=new Map(structuredClone(value.current));
+    return registry;
+  }
   get(owner,config,now){
     const key=this.#current.get(owner),row=key?this.#rows.get(key):null;
     if(!row||row.replaced)return {state:'none',aiAllowed:false};

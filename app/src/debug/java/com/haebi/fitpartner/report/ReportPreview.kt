@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -37,24 +38,44 @@ private fun number(v:Double?)=v?.let{String.format(Locale.KOREA,"%,.1f",it)}?:"�
     var failed by remember{mutableStateOf(false)}
     var loading by remember{mutableStateOf(true)}
     var reload by remember{mutableIntStateOf(0)}
+    val scope=rememberCoroutineScope()
+    var archive by remember{mutableStateOf<List<ArchivedReport>>(emptyList())}
+    var savedSelection by remember{mutableStateOf<ArchivedReport?>(null)}
+    var archiveBusy by remember{mutableStateOf(false)}
+    var archiveMessage by remember{mutableStateOf("")}
+    var pendingDelete by remember{mutableStateOf<ArchivedReport?>(null)}
     val window=ReportWindow.of(period,date)
     LaunchedEffect(window,reload,dbName){
-        loading=true;failed=false;result=null
-        try{result=RoomReportRepository.load(context,window,minOf(anchor,window.end),dbName)}
+        loading=true;failed=false;result=null;archive=emptyList();savedSelection=null;archiveMessage=""
+        try{
+            result=RoomReportRepository.load(context,window,minOf(anchor,window.end),dbName)
+            archive=RoomReportArchive.use(context,dbName){it.history(window)}
+        }
         catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
         finally{loading=false}
     }
-    BackHandler { if(selected)selected=false else onClose() }
+    fun changeArchive(action:(RoomReportArchive)->Unit){
+        if(archiveBusy)return
+        archiveBusy=true;archiveMessage=""
+        scope.launch{
+            try{
+                archive=RoomReportArchive.use(context,dbName){action(it);it.history(window)}
+                archiveMessage="저장된 보고서 갱신 완료"
+            }catch(e:CancellationException){throw e}catch(_:Exception){archiveMessage="보고서 저장 또는 삭제에 실패했습니다."}
+            finally{archiveBusy=false}
+        }
+    }
+    BackHandler { if(savedSelection!=null)savedSelection=null else if(selected)selected=false else if(!archiveBusy)onClose() }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text(if(selected)"보고서 상세" else "보고서",style=MaterialTheme.typography.headlineMedium)
         Text("개발용 로컬 기록 집계 · AI 설명 미연결. 실제 건강정보가 아닌 테스트 기록만 조회합니다.")
         if(!selected){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                ReportPeriod.entries.forEach{p->FilterChip(selected=period==p,onClick={period=p},label={Text(p.label())},modifier=Modifier.weight(1f).testTag("report_period_"+p.name))}
+                ReportPeriod.entries.forEach{p->FilterChip(selected=period==p,onClick={if(!archiveBusy)period=p},label={Text(p.label())},modifier=Modifier.weight(1f).testTag("report_period_"+p.name))}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedButton(onClick={date=window.start.minusDays(1)},modifier=Modifier.weight(1f)){Text("이전 기간")}
-                OutlinedButton(onClick={date=minOf(anchor,window.end.plusDays(1))},enabled=window.end<anchor,modifier=Modifier.weight(1f)){Text("다음 기간")}
+                OutlinedButton(onClick={date=window.start.minusDays(1)},enabled=!archiveBusy,modifier=Modifier.weight(1f)){Text("이전 기간")}
+                OutlinedButton(onClick={date=minOf(anchor,window.end.plusDays(1))},enabled=!archiveBusy&&window.end<anchor,modifier=Modifier.weight(1f)){Text("다음 기간")}
             }
         }
         Text("${window.start} ~ ${window.end}",modifier=Modifier.testTag("report_range"))
@@ -89,7 +110,31 @@ private fun number(v:Double?)=v?.let{String.format(Locale.KOREA,"%,.1f",it)}?:"�
                 OutlinedButton(onClick={selected=false},modifier=Modifier.fillMaxWidth().testTag("report_detail_back")){Text("보고서 목록")}
             }
         }
-        OutlinedButton(onClick={reload++},enabled=!loading,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("기록 다시 불러오기")}
-        OutlinedButton(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("닫기")}
+        HorizontalDivider()
+        Text("저장 보고서",style=MaterialTheme.typography.titleLarge)
+        Text("AI 설명 미연결 · 기록 기반 로컬 설명만 저장합니다.")
+        result?.metrics?.takeIf{it.hasRecords}?.let{metrics->
+            Button(onClick={changeArchive{it.save(window,metrics.asOf)}},enabled=!archiveBusy&&!loading,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("report_save")){Text("현재 보고서 저장")}
+        }
+        if(archiveMessage.isNotEmpty())Text(archiveMessage,modifier=Modifier.testTag("report_archive_message"))
+        if(archive.isEmpty()&&!loading)Text("저장 버전이 없습니다.")
+        archive.forEach{item->
+            OutlinedButton(onClick={savedSelection=item},enabled=!archiveBusy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                Text("${item.asOf} · 버전 ${item.version}")
+            }
+        }
+        savedSelection?.let{item->
+            Text("저장된 설명 · 버전 ${item.version}",style=MaterialTheme.typography.titleMedium)
+            item.explanation.forEach{Text(it)}
+            OutlinedButton(onClick={pendingDelete=item},enabled=!archiveBusy,modifier=Modifier.fillMaxWidth()){Text("저장 버전 삭제")}
+            TextButton(onClick={savedSelection=null}){Text("이력으로 돌아가기")}
+        }
+        OutlinedButton(onClick={reload++},enabled=!loading&&!archiveBusy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("기록 다시 불러오기")}
+        OutlinedButton(onClick=onClose,enabled=!archiveBusy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("닫기")}
+    }
+    pendingDelete?.let{item->
+        AlertDialog(onDismissRequest={pendingDelete=null},title={Text("저장 보고서 삭제")},text={Text("선택한 보고서 버전만 삭제합니다. 운동·식단 원본은 유지합니다.")},
+            confirmButton={TextButton(onClick={pendingDelete=null;savedSelection=null;changeArchive{check(it.delete(item.id))}}){Text("삭제")}},
+            dismissButton={TextButton(onClick={pendingDelete=null}){Text("취소")}})
     }
 }

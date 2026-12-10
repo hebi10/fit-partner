@@ -22,6 +22,35 @@ export class FixtureCommunityStore{
         if(!fixtureId(uid)||[adult,termsAccepted,active,moderator].some(v=>typeof v!=='boolean'))throw Error('Fixture identity required');
         this.#users.set(uid,{adult,termsAccepted,active,moderator});
     }
+    // These operations are invoked by the authenticated demo server, never as arbitrary client methods.
+    enroll(uid,{adult,termsAccepted,moderator}){
+        if(!fixtureId(uid)||adult!==true||termsAccepted!==true||typeof moderator!=='boolean')reject(403,'explicit_community_consent_required');
+        const previous=this.#users.get(uid);
+        if(previous&&!previous.active)reject(403,'account_deactivated');
+        this.#users.set(uid,{adult:true,termsAccepted:true,active:true,moderator});
+        return {enrolled:true};
+    }
+    syncTrustedRole(uid,moderator){
+        const previous=this.#users.get(uid);
+        if(previous&&typeof moderator==='boolean')this.#users.set(uid,{...previous,moderator});
+    }
+    exportSnapshot(){
+        const sets=map=>[...map].map(([k,v])=>[k,[...v]]);
+        return structuredClone({schema:1,users:[...this.#users],posts:[...this.#posts],keys:[...this.#keys],reports:[...this.#reports],
+            blocks:sets(this.#blocks),reactions:sets(this.#reactions),attendance:sets(this.#attendance),audit:this.#audit,seq:this.#seq});
+    }
+    static restoreSnapshot(snapshot,options){
+        const s=new FixtureCommunityStore(options);
+        if(snapshot===null)return s;
+        if(snapshot?.schema!==1||!Number.isSafeInteger(snapshot.seq)||snapshot.seq<0||
+          !['users','posts','keys','reports','blocks','reactions','attendance','audit'].every(k=>Array.isArray(snapshot[k])))
+            throw Error('Invalid trusted community snapshot');
+        const data=structuredClone(snapshot);
+        const sets=rows=>new Map(rows.map(([k,v])=>[k,new Set(v)]));
+        s.#users=new Map(data.users);s.#posts=new Map(data.posts);s.#keys=new Map(data.keys);s.#reports=new Map(data.reports);
+        s.#blocks=sets(data.blocks);s.#reactions=sets(data.reactions);s.#attendance=sets(data.attendance);s.#audit=data.audit;s.#seq=data.seq;
+        return s;
+    }
     #member(uid){
         const u=this.#users.get(uid);
         if(!fixtureId(uid)||!u||!u.active||!u.adult||!u.termsAccepted)reject(403,'community_access_denied');
@@ -137,6 +166,22 @@ export class FixtureCommunityStore{
         }else set.delete(other);
         this.#blocks.set(uid,set);
         return {blocked};
+    }
+    blockPostAuthor(uid,id){
+        this.#member(uid);
+        const p=this.#posts.get(id);
+        if(!p||p.author===uid||!this.#visible(p,uid))reject(404,'post_not_found');
+        return this.block(uid,p.author,true);
+    }
+    blockedAliases(uid){
+        this.#member(uid);
+        return [...(this.#blocks.get(uid)??[])].map(id=>({key:hash(id),alias:'테스트 회원 '+hash(id).slice(0,6)}));
+    }
+    unblockAlias(uid,key){
+        this.#member(uid);
+        const target=[...(this.#blocks.get(uid)??[])].find(id=>hash(id)===key);
+        if(!target)reject(404,'block_not_found');
+        return this.block(uid,target,false);
     }
     queue(uid){
         this.#moderator(uid);
