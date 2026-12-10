@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -13,6 +14,39 @@ val fpBillingBasePlanId = providers.gradleProperty("fpBillingBasePlanId").orElse
 require((fpBillingProductId.isEmpty() && fpBillingBasePlanId.isEmpty()) ||
     (fpBillingProductId.matches(Regex("[a-z0-9._]{1,100}")) && fpBillingBasePlanId.matches(Regex("[a-z0-9-]{1,63}")))) {
     "Both reviewed billing product and base plan identifiers are required"
+}
+
+// Production client configuration is intentionally empty in ordinary CI builds.
+val fpRuntimeEnabled = providers.gradleProperty("fpRuntimeEnabled").orElse("false").get()
+require(fpRuntimeEnabled in setOf("true", "false"))
+val runtimeKeys = mapOf(
+    "FP_FIREBASE_PROJECT_ID" to "fpFirebaseProjectId",
+    "FP_FIREBASE_APPLICATION_ID" to "fpFirebaseApplicationId",
+    "FP_FIREBASE_CLIENT_KEY" to "fpFirebaseClientKey",
+    "FP_API_ORIGIN" to "fpRuntimeApiOrigin",
+    "FP_TERMS_URL" to "fpTermsUrl",
+    "FP_PRIVACY_URL" to "fpPrivacyUrl",
+    "FP_POLICY_VERSION" to "fpReviewedPolicyVersion"
+)
+val runtimeValues = runtimeKeys.mapValues { (_, key) ->
+    if (fpRuntimeEnabled == "true") providers.gradleProperty(key).orElse("").get() else ""
+}
+fun reviewedHttps(value: String, origin: Boolean): Boolean = runCatching {
+    val uri = URI(value)
+    uri.scheme == "https" && uri.host?.matches(Regex("[a-zA-Z0-9-]+(?:[.][a-zA-Z0-9-]+)+")) == true &&
+        uri.host.any { it.isLetter() } && !uri.host.endsWith(".invalid") && uri.userInfo == null &&
+        uri.port in setOf(-1, 443) && uri.rawQuery == null && uri.rawFragment == null &&
+        (if (origin) uri.path in setOf("", "/") else !uri.path.isNullOrBlank() && uri.path != "/") &&
+        value.length <= 2048 && value.none { it.isISOControl() || it == '"' || it == '\\' }
+}.getOrDefault(false)
+if (fpRuntimeEnabled == "true") {
+    require(runtimeValues.getValue("FP_FIREBASE_PROJECT_ID").matches(Regex("[a-z][a-z0-9-]{4,28}[a-z0-9]")) &&
+        !runtimeValues.getValue("FP_FIREBASE_PROJECT_ID").startsWith("demo-"))
+    require(runtimeValues.getValue("FP_FIREBASE_APPLICATION_ID").matches(Regex("1:[0-9]{6,20}:android:[a-f0-9]{8,64}")))
+    require(runtimeValues.getValue("FP_FIREBASE_CLIENT_KEY").matches(Regex("AIza[0-9A-Za-z_-]{35}")))
+    require(reviewedHttps(runtimeValues.getValue("FP_API_ORIGIN"), true))
+    require(reviewedHttps(runtimeValues.getValue("FP_TERMS_URL"), false) && reviewedHttps(runtimeValues.getValue("FP_PRIVACY_URL"), false))
+    require(runtimeValues.getValue("FP_POLICY_VERSION") == "v1") { "Reviewed policy links and version required" }
 }
 
 android {
@@ -43,7 +77,11 @@ android {
             buildConfigField("String", "FP_BILLING_PRODUCT_ID", "\"$fpBillingProductId\"")
             buildConfigField("String", "FP_BILLING_BASE_PLAN_ID", "\"$fpBillingBasePlanId\"")
         }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            buildConfigField("boolean", "FP_RUNTIME_ENABLED", fpRuntimeEnabled)
+            runtimeValues.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
+        }
     }
     lint {
         abortOnError = true
@@ -75,6 +113,8 @@ dependencies {
     debugImplementation(libs.androidx.room.runtime)
     add("kspDebug", libs.androidx.room.compiler)
     debugImplementation(libs.firebase.auth.debug)
+    releaseImplementation(libs.firebase.auth.debug)
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
     debugImplementation(libs.play.billing)
 }
 

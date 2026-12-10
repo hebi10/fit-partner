@@ -1,0 +1,4 @@
+# FP-04C · FP-05E 통합 검증
+PR #30 fa7e5a15d7f5ff491b7f98abcce1b970d90bb967, PR #31 9512ae793628364c57e277ce811e532f51462e1e, 기준 main 2ab57ae4e21d033bdf5cdab45a4c18f655611d8e. 독립 기능 head를 부모로 보존, 기존 소스 삭제 없음. 앱의 실제 profile/status API와 서버를 함께 통합. account/status가 profileRevision을 같은 transaction에서 반환, 클라이언트가 profile GET 결과 및 AI 동의와 일치하는지 확인. 불일치/저장 응답 유실 시 재조회, stale local grant 없음.
+FP-004 CI에서 Firebase Auth뿐 아니라 Firestore와 실제 loopback runtime HTTP를 함께 실행. JDK21은 Firebase CLI/Firestore, JDK17은 Gradle/Android. 기존 Auth 계측과 신규 Android 실제 SDK ID token → HTTP → Firestore profile 저장/재로그인/다른 UID 차단 E2E. App Check만 fixture이며 실제 Play Integrity attestation/HTTPS TLS 실서버 확인이 아니다. 평문 HTTP test transport는 authEmulatorTest source에만 존재; 기존 debug 10.0.2.2 예외 외 없음. 
+실제 운영 인증을 구성하기 전 기본 feature flag off, 검수된 정책/프로젝트/호스팅 및 실제 기기·운동 카탈로그 검수 필요. 기존 개발 기능의 통합은 출시용 사용자 건강정보/기록·AI 운동·식단·보고서/실제 Play 구매·미디어 및 UGC 연결 완료가 아니다. 실제 API·운영 설정/과금·배포 없음.

@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +41,7 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
     val state by model.state.collectAsStateWithLifecycle()
     val stage = state.stage
     val draft = state.draft
-    BackHandler(stage != OnboardingStage.WELCOME || state.authenticating) { model.back() }
+    BackHandler(stage != OnboardingStage.WELCOME || state.busy) { model.back() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -49,7 +50,7 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
             ) {
                 Text("Fit Partner", style=MaterialTheme.typography.labelLarge)
                 if(stage != OnboardingStage.WELCOME) {
-                    TextButton(onClick=model::back, enabled=!state.authenticating) { Text("이전") }
+                    TextButton(onClick=model::back, enabled=!state.busy) { Text("이전") }
                     LinearProgressIndicator(progress={stage.ordinal/5f}, modifier=Modifier.fillMaxWidth())
                 }
                 val title=when(stage) {
@@ -71,7 +72,13 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
                     }
                     OnboardingStage.AUTH_REQUIRED -> LoginFields(model,state)
                     OnboardingStage.CONSENT -> {
-                        Text("개발용 동의 화면입니다. 정식 약관과 개인정보처리방침은 출시 전 확정합니다.")
+                        if(model.productionMode) {
+                            val uri=LocalUriHandler.current
+                            Text("필수 약관과 개인정보 처리 안내를 확인해 주세요. 선택 동의를 거절해도 AI 외의 기능을 사용할 수 있습니다.")
+                            model.termsUrl?.let { url -> TextButton(onClick={runCatching{uri.openUri(url)}}){Text("서비스 이용약관 보기")} }
+                            model.privacyUrl?.let { url -> TextButton(onClick={runCatching{uri.openUri(url)}}){Text("개인정보처리방침 보기")} }
+                            Text("선택 동의의 변경은 프로필 저장 후 서버에 반영됩니다.")
+                        } else Text("개발용 동의 화면입니다. 정식 약관과 개인정보처리방침은 출시 전 확정합니다.")
                         val c=draft.consent
                         CheckRow("만 18세 이상 (필수)",c.adultConfirmed,{ model.consent(c.copy(adultConfirmed=it)) },"adult")
                         CheckRow("서비스 이용약관 (필수)",c.termsAccepted,{ model.consent(c.copy(termsAccepted=it)) },"terms")
@@ -113,19 +120,26 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
                         Text("주간 운동: "+draft.training.weeklyDays+"일")
                         Text("입력한 장비: "+draft.training.equipmentIds.size+"개")
                         Text(if(draft.consent.accessMode()==AccessMode.AI_ELIGIBLE) "AI 동의 입력 확인 · 서버 검증 전" else "AI 이용 제한 · 선택 동의 거절")
-                        Text("현재 개발 단계에서는 정보가 서버에 저장되거나 무료 체험이 시작되지 않습니다. 실제 플랜 저장 성공 이후에만 체험이 시작됩니다.")
-                        MainButton("입력 검증","onboarding_review_submit",model::review)
-                        if(state.reviewed) Text("입력 검증 완료 · 서버 연결 준비 중",modifier=Modifier.testTag("onboarding_reviewed"))
+                        Text(if(model.productionMode) "프로필과 동의 상태를 서버에 저장합니다. 프로필 저장만으로 체험이나 결제가 시작되지 않습니다." else "현재 개발 단계에서는 정보가 서버에 저장되거나 무료 체험이 시작되지 않습니다. 실제 플랜 저장 성공 이후에만 체험이 시작됩니다.")
+                        MainButton(if(model.productionMode)"프로필 저장" else "입력 검증","onboarding_review_submit",model::review,!state.busy)
+                        if(state.reviewed&&!model.productionMode) Text("입력 검증 완료 · 서버 연결 준비 중",modifier=Modifier.testTag("onboarding_reviewed"))
                         state.fixturePhotoOwner?.let{owner->AuthenticatedPhotoEntry(owner)}
-                        if(state.reviewed&&state.draft.consent.adultConfirmed&&state.draft.consent.termsAccepted)
+                        if(!model.productionMode&&state.reviewed&&state.draft.consent.adultConfirmed&&state.draft.consent.termsAccepted)
                             AuthenticatedCommunityEntry(model::demoCommunityToken)
+                    }
+                }
+                if(state.saving) { CircularProgressIndicator();Text("서버 저장 및 조회 중") }
+                if(state.serverError) {
+                    Text("서버 연결 또는 저장 상태를 확인할 수 없습니다. 저장된 정보를 다시 확인해 주세요.",color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("profile_server_error"))
+                    if(model.productionMode&&stage.ordinal>=OnboardingStage.CONSENT.ordinal) {
+                        OutlinedButton(onClick=model::reloadRemote,enabled=!state.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("profile_reload")){Text("서버 정보 다시 불러오기")}
                     }
                 }
                 if(state.issues.isNotEmpty()) {
                     Text(state.issues.joinToString("\n") { issueText(it) },color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("onboarding_errors"))
                 }
                 if(stage.ordinal>=OnboardingStage.CONSENT.ordinal) {
-                    OutlinedButton(onClick=model::signOut,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("로그아웃") }
+                    OutlinedButton(onClick=model::signOut,enabled=!state.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text("로그아웃") }
                 }
             }
         }
@@ -135,14 +149,18 @@ fun OnboardingScreen(model: OnboardingViewModel, onPreview: (() -> Unit)? = null
 @Composable private fun LoginFields(model:OnboardingViewModel,state:OnboardingUiState) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Text(if(model.authAvailable) "개발용 Firebase 인증입니다. example.invalid 주소와 테스트용 비밀번호만 사용하세요. 실제 개인정보를 입력하지 마세요." else "정식 인증 설정이 아직 연결되지 않았습니다.")
-    OutlinedTextField(email,{email=it.take(254)},label={Text("이메일")},singleLine=true,enabled=model.authAvailable&&!state.authenticating,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),modifier=Modifier.fillMaxWidth().testTag("auth_email"))
-    OutlinedTextField(password,{password=it.take(128)},label={Text("비밀번호")},singleLine=true,visualTransformation=PasswordVisualTransformation(),enabled=model.authAvailable&&!state.authenticating,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.fillMaxWidth().testTag("auth_password"))
-    val enabled=model.authAvailable&&!state.authenticating&&email.isNotBlank()&&password.length>=8
+    Text(when {
+        !model.authAvailable -> "정식 인증 설정이 아직 연결되지 않았습니다."
+        model.productionMode -> "이메일과 비밀번호로 로그인합니다."
+        else -> "개발용 Firebase 인증입니다. example.invalid 주소와 테스트용 비밀번호만 사용하세요. 실제 개인정보를 입력하지 마세요."
+    })
+    OutlinedTextField(email,{email=it.take(254)},label={Text("이메일")},singleLine=true,enabled=model.authAvailable&&!state.busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),modifier=Modifier.fillMaxWidth().testTag("auth_email"))
+    OutlinedTextField(password,{password=it.take(128)},label={Text("비밀번호")},singleLine=true,visualTransformation=PasswordVisualTransformation(),enabled=model.authAvailable&&!state.busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.fillMaxWidth().testTag("auth_password"))
+    val enabled=model.authAvailable&&!state.busy&&email.isNotBlank()&&password.length>=8
     MainButton("로그인","auth_login",{val secret=password;password="";model.authenticate(email,secret,false)},enabled)
-    OutlinedButton(onClick={val secret=password;password="";model.authenticate(email,secret,true)},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("auth_register")){Text("테스트 계정 만들기")}
+    OutlinedButton(onClick={val secret=password;password="";model.authenticate(email,secret,true)},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("auth_register")){Text(if(model.productionMode)"계정 만들기" else "테스트 계정 만들기")}
     if(state.authenticating) CircularProgressIndicator()
-    if(state.authError) Text("인증에 실패했습니다. 테스트 계정 또는 개발 서버 연결을 확인해 주세요.",color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("auth_error"))
+    if(state.authError) Text(if(model.productionMode)"로그인 또는 서버 확인에 실패했습니다. 계정과 연결 상태를 확인해 주세요." else "인증에 실패했습니다. 테스트 계정 또는 개발 서버 연결을 확인해 주세요.",color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("auth_error"))
 }
 @Composable private fun MainButton(label:String,tag:String,action:()->Unit,enabled:Boolean=true){
     Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag(tag)){Text(label)}

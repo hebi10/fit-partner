@@ -12,6 +12,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haebi.fitpartner.onboarding.OnboardingScreen
 import com.haebi.fitpartner.onboarding.OnboardingViewModel
 import com.haebi.fitpartner.onboarding.PlatformAuth
+import com.haebi.fitpartner.runtime.PlatformRuntime
+import com.haebi.fitpartner.runtime.RuntimeHome
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haebi.fitpartner.ui.FitPartnerApp
 import com.haebi.fitpartner.ui.theme.FitPartnerTheme
 
@@ -23,13 +26,18 @@ class MainActivity : ComponentActivity() {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                OnboardingViewModel(gateway) as T
+                OnboardingViewModel(gateway,PlatformRuntime.profiles(gateway)) as T
         }
         setContent {
             FitPartnerTheme {
                 val model: OnboardingViewModel = viewModel(factory=factory)
                 var preview by rememberSaveable { mutableStateOf(false) }
-                if (BuildConfig.DEBUG && preview) {
+                val state by model.state.collectAsStateWithLifecycle()
+                val account=state.runtimeAccount
+                if (state.runtimeHome && account!=null) {
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account),onEditProfile=model::editProfile,
+                        onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
+                } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()
                 } else {
                     OnboardingScreen(model, onPreview=if(BuildConfig.DEBUG) ({ preview=true }) else null)

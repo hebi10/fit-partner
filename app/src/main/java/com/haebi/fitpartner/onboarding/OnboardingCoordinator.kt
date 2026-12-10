@@ -22,6 +22,17 @@ class OnboardingCoordinator {
         }
     }
 
+    fun restoreServerProfile(value: OnboardingDraft) {
+        check(sessionUid != null && OnboardingValidation.all(value).isEmpty())
+        draft = value
+        stage = OnboardingStage.REVIEW
+    }
+
+    fun editServerProfile() {
+        check(sessionUid != null)
+        stage = OnboardingStage.CONSENT
+    }
+
     fun signOut() {
         sessionUid = null
         draft = OnboardingDraft()

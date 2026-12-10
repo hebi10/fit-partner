@@ -11,6 +11,7 @@ import {RuntimeMediaPublication} from './media-publication.mjs';
 import {RuntimeMealPhotoLedger,createMealPhotoHandler} from './meal-photo-ledger.mjs';
 import {createOpenAiMealPhotoProvider} from './openai-meal-photo.mjs';
 import {exact} from './runtime-contract.mjs';
+import {readRuntimeAccountStatus} from './account-status.mjs';
 
 /** Server composition root. Does NOT initialize Firebase, listen on a port or enable paid operations.
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
@@ -46,6 +47,11 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     }
   }else if(features.mediaPublication===true||features.mealPhoto===true)fail(503,'private_media_required');
   return async request=>{
+    if(request?.path==='/v1/account/status'){
+      if(!profile)fail(503,'profile_runtime_disabled');
+      if(request.method!=='GET')fail(404,'unknown_route');
+      return readRuntimeAccountStatus(db,await gated('profile')(request.headers),{billing,features,now:clock()});
+    }
     if(request?.path==='/v1/ai/meal-photo'){
       if(!meal)fail(503,'photo_ai_disabled');return meal(request);
     }
