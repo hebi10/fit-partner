@@ -22,7 +22,7 @@ assert app.get(ns + "usesCleartextTraffic") == "false"
 assert len(app.findall("activity")) == 1
 # Explicit, verification-only workflow inventory. New paths require deliberate review.
 workflow_dir = root / ".github/workflows"
-allowed = {"android-ci.yml", "fp-005-policy.yml", "fp-006-catalog.yml", "fp-004-auth.yml"}
+allowed = {"android-ci.yml", "fp-005-policy.yml", "fp-006-catalog.yml", "fp-004-auth.yml", "fp-015-release-audit.yml"}
 workflows = sorted(p for p in workflow_dir.iterdir() if p.suffix in {".yml", ".yaml"})
 assert "android-ci.yml" in {p.name for p in workflows}
 assert {p.name for p in workflows} <= allowed, "Unapproved workflow"
