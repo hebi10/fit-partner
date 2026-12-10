@@ -11,6 +11,9 @@
   },
   "devDependencies": {
     "firebase-admin": "14.5.1",
-    "firebase-tools": "15.22.3"
+    "firebase-tools": "15.39.0"
+  },
+  "overrides": {
+    "tar": "8.1.2"
   }
 }

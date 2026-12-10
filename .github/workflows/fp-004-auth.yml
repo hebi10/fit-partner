@@ -9,6 +9,8 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'ci/firebase-auth-emulator.json'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - '.github/workflows/fp-004-auth.yml'
   push:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'ci/firebase-auth-emulator.json'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - '.github/workflows/fp-004-auth.yml'
   workflow_dispatch:
 permissions:
@@ -44,7 +48,7 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Install emulator-only CLI
-        run: npm install --prefix "$RUNNER_TEMP/fp-auth-cli" --ignore-scripts --no-audit --no-fund firebase-tools@15.22.3
+        run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: platform-tools platforms;android-36 build-tools;35.0.0
@@ -61,7 +65,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: '"$RUNNER_TEMP/fp-auth-cli/node_modules/.bin/firebase" emulators:exec --only auth --project demo-fit-partner-fp05 --config ci/firebase-auth-emulator.json "bash ci/run_gradle_with_backoff.sh :app:connectedDebugAndroidTest -PfpAuthEmulatorTest=true -Pandroid.testInstrumentationRunnerArguments.class=com.haebi.fitpartner.onboarding.FirebaseAuthEmulatorTest"'
+          script: '"./server/node_modules/.bin/firebase" emulators:exec --only auth --project demo-fit-partner-fp05 --config ci/firebase-auth-emulator.json "bash ci/run_gradle_with_backoff.sh :app:connectedDebugAndroidTest -PfpAuthEmulatorTest=true -Pandroid.testInstrumentationRunnerArguments.class=com.haebi.fitpartner.onboarding.FirebaseAuthEmulatorTest"'
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4

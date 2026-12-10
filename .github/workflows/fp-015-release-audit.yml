@@ -1,0 +1,78 @@
+name: FP-015 release blocker inventory and server dependency audit
+on:
+  pull_request:
+    paths:
+      - 'ci/release_readiness.py'
+      - 'ci/test_release_readiness.py'
+      - 'docs/FP15A_RELEASE_GATES.md'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - '.github/workflows/fp-015-release-audit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'ci/release_readiness.py'
+      - 'ci/test_release_readiness.py'
+      - 'ci/audit_summary.mjs'
+      - '.github/workflows/fp-015-release-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fp015-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  readiness:
+    name: Release blocker inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Test fail-closed readiness reporting
+        run: python3 -m unittest discover -s ci -p test_release_readiness.py
+      - name: Record current release blockers (not an approval)
+        run: |
+          mkdir -p ci-results
+          python3 ci/release_readiness.py --report-only | tee ci-results/release-readiness.json
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        if: always()
+        with:
+          name: fp015-readiness-${{ github.run_attempt }}
+          path: ci-results/release-readiness.json
+          retention-days: 7
+  dependency-audit:
+    name: Server dependency audit (high and critical findings gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+      - name: Install exact audited dependency graph
+        working-directory: server
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify tracked lock unchanged
+        working-directory: server
+        run: git diff --exit-code -- package-lock.json
+      - name: Audit all resolved server dependencies
+        working-directory: server
+        run: |
+          mkdir -p ../ci-results
+          status=0
+          npm audit --audit-level=high --json > ../ci-results/npm-audit.json || status=$?
+          node ../ci/audit_summary.mjs ../ci-results/npm-audit.json
+          exit "$status"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        if: always()
+        with:
+          name: fp015-server-dependency-audit-${{ github.run_attempt }}
+          path: |
+            server/package-lock.json
+            ci-results/npm-audit.json
+          retention-days: 7

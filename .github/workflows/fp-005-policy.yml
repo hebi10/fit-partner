@@ -50,8 +50,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install pinned emulator-only direct dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install audited locked emulator dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run isolated demo emulators and integration tests
         run: npm run test:emulator
       - name: Upload lock and emulator evidence
