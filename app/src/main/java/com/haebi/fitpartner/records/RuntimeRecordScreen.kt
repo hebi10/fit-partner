@@ -3,13 +3,17 @@ package com.haebi.fitpartner.records
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -76,8 +80,12 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     OutlinedButton(onClick=onClick,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag(tag)){Text(label)}
 }
 @Composable private fun RecordField(label:String,value:String,onChange:(String)->Unit,tag:String,busy:Boolean=false,decimal:Boolean=false,text:Boolean=false){
+    val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
     OutlinedTextField(value,{onChange(it.take(if(text)120 else 12))},label={Text(label)},singleLine=true,enabled=!busy,
-        keyboardOptions=KeyboardOptions(keyboardType=if(text)KeyboardType.Text else if(decimal)KeyboardType.Decimal else KeyboardType.Number),
+        keyboardOptions=KeyboardOptions(keyboardType=if(text)KeyboardType.Text else if(decimal)KeyboardType.Decimal else KeyboardType.Number,
+            imeAction=ImeAction.Done),
+        keyboardActions=KeyboardActions(onDone={focus.clearFocus();keyboard?.hide()}),
         modifier=Modifier.fillMaxWidth().testTag(tag))
 }
 
@@ -92,11 +100,14 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     var generation by remember{mutableIntStateOf(0)}
     var target by remember{mutableStateOf<DeleteTarget?>(null)}
     val scope=rememberCoroutineScope()
+    val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
     suspend fun reload(){
         data=repo.overview(date,period,today);generation++
     }
     fun execute(label:String,action:suspend()->Unit){
         if(busy||data==null)return
+        focus.clearFocus();keyboard?.hide()
         busy=true;error=false;message=""
         scope.launch{
             try{action();reload();message=label}
