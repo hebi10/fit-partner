@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {ownerKey,digest,exact,validInt,validateBillingConfig,fail} from './runtime-contract.mjs';
 import {classifyVerifiedPlay} from '../core/subscription-policy.mjs';
 
@@ -25,7 +26,7 @@ export class RuntimeBillingSync{
     const config={...this.#billing,accountDigest:owner};
     const verified=await this.#read(body.purchaseToken,config);
     const snapshot=Object.fromEntries(fields.filter(k=>Object.hasOwn(verified.snapshot??{},k)).map(k=>[k,verified.snapshot[k]]));
-    if(!isDigest(snapshot.tokenDigest)||snapshot.accountDigest!==owner)fail(403,'purchase_binding_mismatch');
+    if(!isDigest(snapshot.tokenDigest)||snapshot.tokenDigest!==createHash('sha256').update(body.purchaseToken,'utf8').digest('hex')||snapshot.accountDigest!==owner)fail(403,'purchase_binding_mismatch');
     const initialDecision=classifyVerifiedPlay(snapshot,config,this.#clock());
     if(initialDecision.state==='verification_required')fail(409,'billing_reverification_required');
     const tokenRef=this.#binding(snapshot.tokenDigest);
@@ -48,6 +49,8 @@ export class RuntimeBillingSync{
         if(linked.replaced===true&&current!==snapshot.tokenDigest)fail(409,'linked_purchase_conflict');
       }
       if(current&&current!==snapshot.tokenDigest&&snapshot.linkedTokenDigest!==current)fail(409,'replacement_verification_required');
+      if(token&&token.verifiedAt===snapshot.verifiedAt&&current===snapshot.tokenDigest&&account.billingInvalidated!==true&&digest(account.paid)===fingerprint)
+        return {state:decision.state,verifiedUntil:decision.expiresAt??null,replay:true};
       const switchCurrent=!current||current===snapshot.tokenDigest||decision.aiAllowed;
       tx.set(tokenRef,{owner,verifiedAt:snapshot.verifiedAt,fingerprint,replaced:false});
       if(switchCurrent){
