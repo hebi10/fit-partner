@@ -24,3 +24,6 @@ Firebase Admin ID token(폐기 포함)과 App Check 검증, 서버 전용 entitl
 
 ## FP-15A CLI 보안 보완 (2026-12-10)
 현재 개발용 CLI는 `server/package.json`의 firebase-tools 15.39.0 및 tar 8.1.2 override를 기준으로 한다. 이전 절의 15.22.3은 개발 이력이다. Android Auth CI도 같은 server package를 사용하며 실제 감사·계측 성공 확인 전 안전하다고 단정하지 않는다.
+
+## Reproducible installation
+Use `npm ci --ignore-scripts --no-audit --no-fund` in server/. The audited lock is tracked; dependency updates require a reviewed lock change and full server/Auth/audit regression. Do not regenerate the lock in CI.

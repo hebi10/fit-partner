@@ -8,6 +8,14 @@ on:
       - 'server/package.json'
       - 'server/package-lock.json'
       - '.github/workflows/fp-015-release-audit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'ci/release_readiness.py'
+      - 'ci/test_release_readiness.py'
+      - 'ci/audit_summary.mjs'
+      - '.github/workflows/fp-015-release-audit.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,9 +54,12 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24'
-      - name: Generate dependency graph lock for audit
+      - name: Install exact audited dependency graph
         working-directory: server
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify tracked lock unchanged
+        working-directory: server
+        run: git diff --exit-code -- package-lock.json
       - name: Audit all resolved server dependencies
         working-directory: server
         run: |
