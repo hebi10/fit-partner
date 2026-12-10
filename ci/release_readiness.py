@@ -38,6 +38,8 @@ def inventory(root):
     auth = root / auth_path
     if not auth.is_file() or re.search(r"available\s*=\s*false|Authentication not configured", auth.read_text(encoding="utf-8")):
         add("RELEASE_AUTH_DISABLED", auth_path, "Release authentication is absent or explicitly disabled.")
+    elif "FP_RUNTIME_ENABLED" in auth.read_text(encoding="utf-8"):
+        add("RELEASE_AUTH_CONFIG_EVIDENCE_REQUIRED", auth_path, "Conditional real Firebase/App Check adapter exists; actual project, reviewed policy links, configured build and real-device verification are not established by source.")
     release_dir = root / "app/src/release"
     stubs = []
     for p in release_dir.rglob("*.kt"):

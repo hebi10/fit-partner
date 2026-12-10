@@ -1,0 +1,6 @@
+package com.haebi.fitpartner.runtime
+import com.haebi.fitpartner.onboarding.AuthGateway
+object PlatformRuntime {
+    @Suppress("UNUSED_PARAMETER")
+    fun profiles(auth:AuthGateway):RuntimeProfileGateway?=null
+}
