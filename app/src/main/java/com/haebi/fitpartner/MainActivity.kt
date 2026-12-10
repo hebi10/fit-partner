@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                 val state by model.state.collectAsStateWithLifecycle()
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess()),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

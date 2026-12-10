@@ -9,13 +9,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.haebi.fitpartner.navigation.AppTab
+import com.haebi.fitpartner.records.RuntimeRecordAccess
+import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.onboarding.Goal
 import com.haebi.fitpartner.onboarding.OnboardingDraft
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -53,12 +55,14 @@ private fun stateText(state:String)=when(state){
                     Text("체중: "+profile.basic.weightKg.ifBlank{"미입력"}+if(profile.basic.weightKg.isNotBlank())" kg" else "")
                 }
                 Text("운동 계획: 주 "+profile.training.weeklyDays+"일")
-                Text("운동 기록·AI 보고서는 서버 기록 연결 및 검증 후 제공됩니다. 아직 기록을 조회하지 않았습니다.")
+                Text("신체·식단·운동 기록은 계정별로 이 기기에 저장됩니다. AI 분석과 서버 동기화는 아직 연결되지 않았습니다.")
+                home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
                 Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("프로필 수정")}
             }
             AppTab.WORKOUT->{
                 Text("주 "+profile.training.weeklyDays+"일 운동 목표",style=MaterialTheme.typography.titleLarge)
-                Text("검수된 운동 종목 및 개인 맞춤 계획 생성이 활성화되기 전입니다. AI 운동 계획과 체험은 시작되지 않습니다.")
+                Text("직접 수행한 운동을 기록할 수 있습니다. 검수된 AI 운동 계획과 체험은 아직 시작되지 않습니다.")
+                home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
             }
             AppTab.COMMUNITY->{
                 Text("비공개 사진·커뮤니티",style=MaterialTheme.typography.titleLarge)
@@ -80,6 +84,7 @@ private fun stateText(state:String)=when(state){
                 Text("사진 저장: "+if(account.photoConsent)"동의" else "미동의")
                 Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
                 OutlinedButton(onClick=onLogout,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_logout")){Text("로그아웃")}
+                home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
                 Text("전체 데이터 내보내기 및 계정 삭제 연동은 정식 서비스 활성화 전 검증이 필요합니다.")
             }
         }

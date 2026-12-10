@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haebi.fitpartner.runtime.RuntimeAccountStatus
 import com.haebi.fitpartner.runtime.RuntimeProfileGateway
+import com.haebi.fitpartner.records.RuntimeRecordAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +29,7 @@ data class OnboardingUiState(
 
 class OnboardingViewModel(private val auth: AuthGateway,private val remote:RuntimeProfileGateway?=null) : ViewModel() {
     private val coordinator = OnboardingCoordinator()
-    private var verifiedUid:String?=null
+    @Volatile private var verifiedUid:String?=null
     private var revision:Long?=null
     private val mutable = MutableStateFlow(OnboardingUiState())
     val state = mutable.asStateFlow()
@@ -130,6 +131,13 @@ class OnboardingViewModel(private val auth: AuthGateway,private val remote:Runti
             catch(e:CancellationException){throw e}
             catch(_:Exception){revision=null;mutable.value=mutable.value.copy(saving=false,serverError=true,runtimeHome=false,runtimeAccount=null)}
         }
+    }
+    fun recordAccess():RuntimeRecordAccess? {
+        val uid=verifiedUid?:return null
+        if(!auth.production||!mutable.value.runtimeHome||auth.currentUid()!=uid)return null
+        return RuntimeRecordAccess(uid,
+            currentUid={auth.currentUid()?.takeIf{it==verifiedUid&&mutable.value.runtimeHome&&mutable.value.runtimeAccount?.registered==true&&!mutable.value.busy}},
+            healthAllowed={mutable.value.runtimeHome&&mutable.value.draft.consent.adultConfirmed&&mutable.value.draft.consent.healthDataAccepted&&!mutable.value.busy})
     }
     fun editProfile(){
         if(!mutable.value.runtimeHome||mutable.value.busy||remote==null)return
