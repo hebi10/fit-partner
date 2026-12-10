@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOpenAiReportProvider,parseReportResponse,reportRequest} from '../runtime/openai-report.mjs';
-import {ownerKey,readAccess,estimatedCost,validatePricing,normalizeFactIds,periodKey} from '../runtime/runtime-contract.mjs';
+import {digest,ownerKey,readAccess,estimatedCost,validatePricing,normalizeFactIds,periodKey} from '../runtime/runtime-contract.mjs';
 import {createRuntime} from '../runtime/create-runtime.mjs';
 import {TRIAL_MS} from '../core/policy.mjs';
 const now=Date.parse('2026-12-10T00:00:00Z');
@@ -59,5 +59,6 @@ test('runtime disabled by default, even with valid auth adapter',async()=>{
  const h=createRuntime({auth:{verifyIdToken:async()=>({uid})},appCheck:{verifyToken:async()=>({appId:'fixture-app'})},allowedAppIds:['fixture-app'],db:{doc(){throw Error('No DB read')},runTransaction(){throw Error('No DB write')}}});
  await assert.rejects(h({path:'/v1/ai/report-selection',method:'POST'}),e=>e.code==='ai_provider_disabled');
  await assert.rejects(h({path:'/v1/billing/refresh',method:'POST'}),e=>e.code==='billing_sync_disabled');
- await assert.rejects(h({path:'/v1/profile',method:'GET',headers:{}}),e=>e.code==='credentials_required');
+ await assert.rejects(h({path:'/v1/profile',method:'GET',headers:{}}),e=>e.code==='profile_runtime_disabled');
+ assert.equal(digest({b:2,a:1}),digest({a:1,b:2}));
 });

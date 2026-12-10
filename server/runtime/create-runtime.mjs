@@ -5,6 +5,7 @@ import {RuntimeReportLedger,createReportAiHandler} from './report-ledger.mjs';
 import {RuntimeBillingSync,createBillingRefreshHandler} from './billing-sync.mjs';
 import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profile.mjs';
 import {fail} from './runtime-contract.mjs';
+import {RuntimeRateLimiter} from './rate-limit.mjs';
 
 /** Server composition root. Does NOT initialize Firebase, listen on a port or enable paid operations.
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
@@ -12,18 +13,27 @@ import {fail} from './runtime-contract.mjs';
  */
 export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
-  const profile=createProfileRuntimeHandler({verifyIdentity,profiles:new RuntimeAccountProfile(db,{clock})});
+  const limiter=new RuntimeRateLimiter(db,{clock});
+  const gated=scope=>async headers=>{
+    const uid=await verifyIdentity(headers);
+    await limiter.check(uid,scope);
+    return uid;
+  };
+  const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
   let report=null,billingRefresh=null;
   if(features.reportSelection===true){
-    report=createReportAiHandler({enabled:true,verifyIdentity,ledger:new RuntimeReportLedger(db,{pricing,billing,clock}),
+    report=createReportAiHandler({enabled:true,verifyIdentity:gated('report'),ledger:new RuntimeReportLedger(db,{pricing,billing,clock}),
       provider:createOpenAiReportProvider({enabled:true,pricing,getApiKey:secrets?.readOpenAiKey})});
   }
   if(features.billingRefresh===true){
     const reader=createPlaySubscriptionReader({getAccessToken:play?.getAccessToken,getRevocationStatus:play?.getRevocationStatus,clock});
-    billingRefresh=createBillingRefreshHandler({verifyIdentity,sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,clock})});
+    billingRefresh=createBillingRefreshHandler({verifyIdentity:gated('billing'),sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,clock})});
   }
   return async request=>{
-    if(request?.path==='/v1/profile')return profile(request);
+    if(request?.path==='/v1/profile'){
+      if(!profile)fail(503,'profile_runtime_disabled');
+      return profile(request);
+    }
     if(request?.path==='/v1/ai/report-selection'){
       if(!report)fail(503,'ai_provider_disabled');
       return report(request);

@@ -9,3 +9,5 @@
 공식: https://developers.openai.com/api/docs/guides/structured-outputs , https://firebase.google.com/docs/app-check/custom-resource-backend , https://firebase.google.com/docs/firestore/manage-data/transactions , https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2 .
 - runtime profile writer는 기존 profile-contract와 Auth/App Check를 재사용하여 인증 UID별 프로필·동의 revision 및 runtime account를 원자 저장한다. 서버 결제·체험 필드는 보존하고 임의 지급 금지. 운영 계정 삭제/보존 및 기록 writer는 후속. composition root는 서버 인증·DB·Secret Manager/ADC adapter를 주입받고 AI/billing 기능은 기본 비활성이다. 실제 HTTPS hosting·rate limit·프로젝트 고정·App Check 실기기 및 운영 연결은 미실행.
 - 단위 테스트 6개 및 실제 Firestore emulator 통합 테스트 추가. CI에서 합성 데이터/transport만 사용한다.
+
+- 추가: canonical JSON digest로 Firestore map field 순서와 관계없이 동일 결제 검증을 재사용, RTDN invalidation 시점 이전/동일 검증 결과가 권한을 되살리지 못하도록 차단. 모든 runtime route는 명시적 feature flag로 시작하며 인증 이후 UID별 durable rate limit(잠정 분당 profile 8/report 4/billing 4) 적용. 실제 Auth emulator ID token과 Firestore 검증에 App Check fixture를 사용. 실제 App Check·edge rate 및 운영 설정은 별도.

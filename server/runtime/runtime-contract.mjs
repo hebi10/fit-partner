@@ -3,7 +3,12 @@ import {PolicyError,TRIAL_MS} from '../core/policy.mjs';
 import {classifyVerifiedPlay} from '../core/subscription-policy.mjs';
 
 export const fail=(status,code)=>{throw new PolicyError(status,code)};
-export const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));
+  return value;
+}
+export const digest=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 export const ownerKey=uid=>{
   if(typeof uid!=='string'||!uid||uid.length>128)fail(401,'unauthenticated');
   return digest(['owner',uid]);

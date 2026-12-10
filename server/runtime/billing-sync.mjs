@@ -34,6 +34,7 @@ export class RuntimeBillingSync{
       const now=this.#clock(),[a,t]=await Promise.all([tx.get(accountRef),tx.get(tokenRef)]);
       if(!a.exists||a.data().ownerKey!==owner||a.data().active!==true)fail(403,'account_required');
       const account=a.data(),token=t.exists?t.data():null;
+      if(account.billingInvalidated===true&&(!validInt(account.billingInvalidatedAt,0,Number.MAX_SAFE_INTEGER)||snapshot.verifiedAt<=account.billingInvalidatedAt))fail(409,'stale_verification');
       if(token&&(token.owner!==owner||token.replaced===true))fail(409,'purchase_binding_conflict');
       if(token&&snapshot.verifiedAt<token.verifiedAt)fail(409,'stale_verification');
       const fingerprint=digest(snapshot);
@@ -75,7 +76,7 @@ export class RuntimeBillingSync{
       if(!a.exists||a.data().paid?.tokenDigest!==tokenDigest)return false;
       const row=a.data();
       if(!validInt(row.revision,1)||!validInt(row.revision+1,1))fail(503,'account_integrity_error');
-      tx.set(accountRef,{...row,billingInvalidated:true,revision:row.revision+1});
+      tx.set(accountRef,{...row,billingInvalidated:true,billingInvalidatedAt:this.#clock(),revision:row.revision+1});
       return true;
     });
   }
