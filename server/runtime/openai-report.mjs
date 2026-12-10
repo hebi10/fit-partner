@@ -13,7 +13,7 @@ export function reportRequest(pricing,ids){
     }}}
   };
 }
-async function readJson(response){
+export async function readJson(response){
   const reader=response.body?.getReader();if(!reader)fail(502,'provider_response_unknown');
   const parts=[];let bytes=0;
   try{
