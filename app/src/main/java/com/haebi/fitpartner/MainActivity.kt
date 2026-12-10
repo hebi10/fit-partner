@@ -33,9 +33,10 @@ class MainActivity : ComponentActivity() {
                 val model: OnboardingViewModel = viewModel(factory=factory)
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val state by model.state.collectAsStateWithLifecycle()
+                val planClient=remember(gateway){PlatformRuntime.plans(gateway)}
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess()),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -17,7 +18,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -61,7 +62,11 @@ private fun stateText(state:String)=when(state){
             }
             AppTab.WORKOUT->{
                 Text("주 "+profile.training.weeklyDays+"일 운동 목표",style=MaterialTheme.typography.titleLarge)
-                Text("직접 수행한 운동을 기록할 수 있습니다. 검수된 AI 운동 계획과 체험은 아직 시작되지 않습니다.")
+                val access=home.recordAccess
+                val client=home.planClient
+                if(access!=null&&client!=null)key(access.uid,account.profileRevision){
+                    RuntimePlanControls(home,access,client,busy,onRefresh)
+                }else Text("운동 계획 서비스를 이용할 수 없습니다. 수동 운동 기록은 별도로 이용할 수 있습니다.")
                 home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
             }
             AppTab.COMMUNITY->{
