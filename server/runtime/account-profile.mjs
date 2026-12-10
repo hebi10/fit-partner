@@ -24,7 +24,9 @@ export class RuntimeAccountProfile{
         healthDataAccepted:profile.healthDataAccepted,externalAiAccepted:profile.externalAiAccepted,consentVersion:profile.consentVersion};
       // Replace profile rather than merge on consent withdrawal; preserve billing/trial metadata exactly.
       tx.set(profileRef,{ownerKey:owner,revision,profile,updatedAt:this.#clock()});
-      tx.set(accountRef,{...(account??{ownerKey:owner,active:true,everPurchased:false}),...consent,revision:accountRevision});
+      const revokePhoto=account?.healthDataAccepted===true&&!profile.healthDataAccepted;
+      tx.set(accountRef,{...(account??{ownerKey:owner,active:true,everPurchased:false}),...consent,
+        ...(revokePhoto?{photoConsent:false,photoEpoch:(account.photoEpoch??0)+1}:{}),revision:accountRevision});
       return {revision,aiConsent:consent.healthDataAccepted&&consent.externalAiAccepted};
     });
   }

@@ -41,7 +41,7 @@ export class RuntimeMediaPublication{
    checkCommunity(account,owner);assertPhotoAccount(account,owner,{read:true});assertReadyPhoto(photo,owner,input.photoId);
    if(photo.revision!==input.photoRevision||photo.purpose!=='progress')fail(409,'photo_not_publishable');
    if(old){if(old.owner!==owner||old.fingerprint!==fingerprint)fail(409,'publication_conflict');return {id,state:old.state,revision:old.revision,replay:true}}
-   const post={id,owner,photoId:photo.id,photoRevision:photo.revision,photoGeneration:photo.generation,communityEpoch:account.communityEpoch??0,
+   const post={id,owner,photoId:photo.id,photoRevision:photo.revision,photoGeneration:photo.generation,communityEpoch:account.communityEpoch??0,photoEpoch:account.photoEpoch??0,
      caption:input.caption,fingerprint,state:'pending_review',revision:1,createdAt:this.#clock()};
    tx.set(ref,post);return {id,state:post.state,revision:1};
   });
@@ -55,7 +55,7 @@ export class RuntimeMediaPublication{
    const [a,photo]=await Promise.all([tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId))]);const account=row(a),image=row(photo);
    if(input.decision==='approve'){
     checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);
-    if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch)fail(409,'photo_changed');
+    if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(409,'photo_changed');
    }
    const revision=p.revision+1,state=input.decision==='approve'?'published':'hidden';
    tx.set(ref,{...p,state,revision,reviewedAt:this.#clock()});
@@ -68,7 +68,7 @@ export class RuntimeMediaPublication{
   const [v,a,i,b1,b2]=await Promise.all([tx.get(accountRef(this.#db,viewer)),tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId)),tx.get(this.#block(viewer,p.owner)),tx.get(this.#block(p.owner,viewer))]);
   const account=row(a),image=row(i);
   try{checkCommunity(row(v),viewer);checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);}catch{fail(404,'publication_not_found')}
-  if(b1.exists||b2.exists||image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch)fail(404,'publication_not_found');
+  if(b1.exists||b2.exists||image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(404,'publication_not_found');
   return {p,image};
  }
  async read(uid,id,{includeImage=false}={}){
@@ -80,6 +80,24 @@ export class RuntimeMediaPublication{
   if(!Buffer.isBuffer(bytes)||bytes.length!==image.bytes||imageHash(bytes)!==image.sha256)fail(503,'photo_integrity_error');
   await this.#db.runTransaction(async tx=>{const next=await this.#visible(tx,viewer,id);if(next.p.revision!==p.revision)fail(404,'publication_not_found')});
   return {...view,imageBase64:bytes.toString('base64')};
+ }
+ async reviewRead(uid,id){
+  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  const owner=ownerKey(uid),ref=this.#post(id);
+  const load=()=>this.#db.runTransaction(async tx=>{
+   const p=row(await tx.get(ref));
+   if(!p||p.owner===owner||!['pending_review','reported'].includes(p.state))fail(404,'publication_not_found');
+   const [a,i]=await Promise.all([tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId))]);
+   const account=row(a),image=row(i);
+   checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);
+   if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(404,'publication_not_found');
+   return {p,image};
+  });
+  const {p,image}=await load(),bytes=await this.#objects.get(image.objectName,image.generation,image.bytes);
+  if(!Buffer.isBuffer(bytes)||bytes.length!==image.bytes||imageHash(bytes)!==image.sha256)fail(503,'photo_integrity_error');
+  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  const current=await load();if(current.p.revision!==p.revision)fail(409,'publication_review_conflict');
+  return {id,caption:p.caption,revision:p.revision,imageBase64:bytes.toString('base64')};
  }
  async withdraw(uid,input){
   if(!exact(input,['postId','expectedRevision'])||!validInt(input.expectedRevision,1))fail(400,'invalid_withdrawal');

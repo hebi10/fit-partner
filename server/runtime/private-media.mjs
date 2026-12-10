@@ -41,7 +41,7 @@ export class RuntimePrivateMedia{
    if(input.accepted)assertPhotoAccount(a,owner);
    else if(!a||a.ownerKey!==owner||!validInt(a.revision,1))fail(404,'account_not_found');
    if(a.revision!==input.expectedRevision)fail(409,'account_revision_conflict');
-   const revision=a.revision+1;tx.set(ref,{...a,photoConsent:input.accepted,revision});
+   const revision=a.revision+1;tx.set(ref,{...a,photoConsent:input.accepted,photoEpoch:(a.photoEpoch??0)+(a.photoConsent===input.accepted?0:1),revision});
    return {revision,photoConsent:input.accepted};
   });
  }
