@@ -117,6 +117,7 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
                         else "저장된 최신 운동 계획을 확인했습니다."
                     if(result.trialActivated){trialConfirmed=false;onRefresh()}
                 }else{
+                    if(result.status in setOf("unknown","reserved")){plan=null;loaded=false}
                     notice=when(result.status){
                         "unknown","reserved"->"요청 결과가 확정되지 않았습니다. 새 요청 대신 기존 계획을 확인하세요."
                         "released"->"요청이 전송되기 전에 취소되었습니다. 서비스 정보를 확인하세요."
@@ -124,7 +125,7 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
                     }
                 }
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){notice="요청 결과를 확인하지 못했습니다. 기존 계획을 다시 조회해 주세요."}
+            catch(_:Exception){plan=null;loaded=false;notice="요청 결과를 확인하지 못했습니다. 기존 계획을 다시 조회해 주세요."}
             finally{working=false}
         }
     }

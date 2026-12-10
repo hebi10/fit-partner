@@ -1,0 +1,7 @@
+# FP-07E / FP-08D 인증 운동 계획·음성 세션 통합
+2026-12-10. 별도 integration branch에 PR #33 bdb7c73085479dfdeb58a11a579bcce3402b3924, #35 936a35a4b1b814c1d8b6f94995ab71bbe7cf7b0e, #36 0959173d5e6f92ad2518ee7ce97b75f5f063a540를 공통 main 3113b229fb8fcc613c27cad084a60f3ca94f4650 대비 변경 파일 비중복 확인 후 합침. 이전 PR은 보존. 전체 정확한 통합 HEAD의 필수 검증 성공 전 병합 금지.
+- 실제 인증 workout 탭에 현재 계획 조회, 7일 중 3/4일 선택, AI 이용 권한 및 체험 명시 동의, 증상 없음 확인, 계획 생성 및 최신 저장 결과 재조회, 검수 종목명과 제한된 세트/횟수/휴식, 오늘 운동 시작·재개 연결. 서버 설정 feature flag 및 Android canonical releaseReady/프로필·동의·계정 확인. 66종 전문검수 전 생성/운동 차단. 운영 host 활성화, 모델/가격/secret 설정 없음.
+- 동일 profile revision·date·offsets·trial 의도에 결정적 요청키, 응답 미확정 시 기존 계획 재조회; 자동 유료 호출/재시도 없음. 동일 일정 같은 날 재생성은 replay로 제한(잠정 구현 선택). 다른 일정/권한에 따른 새 요청은 서버 한도. 서버와 로컬 오늘 날짜 불일치 시 거절/갱신. 변경 profile/catalog로 검수 불일치 시 실행 불가.
+- 기존 검수 계획 SessionEngine·SessionSnapshot·LocalCoach 사용. 준비/실제 세트 입력·저장/휴식/건너뛰기/정리/중단, 음성 opt-in 및 오프라인 한국어 TTS 없으면 텍스트, 위험 신호/일시정지 즉시 음성 중단, 화면 STOP/오디오 포커스 손실 때 일시정지 시도. 음성 전 encrypted durable state 저장; DB 오류 시 안내 중단. 마이크·background service·새 권한 없음.
+- 기존 private_records v1에 encrypted session kind 추가(스키마 구조 불변); 계정/동의 및 CAS, 실제 입력만 저장, plan/day별 단일 세션, 재열면 진행 중 상태를 INTERRUPTED로 복구·안전 재확인. 실제 세트 기반 보고서 합산 및 기록 화면에서 삭제, 전체 owner purge 재사용. 수동 운동 기록과 중복 행을 만들지 않음. 계획 수행률은 전체 서버 계획/기간 snapshot을 연결할 때까지 미확인.
+- 현재 계획은 서버 재조회 후 실행 가능. 완전 오프라인 계획 캐시, 기존 계획 교체/날짜 경과 후 세션 재개 및 복구 UX, 세트 편집·내보내기·동기화, 실기기 TTS/Bluetooth/잠금/알림·회전 및 실제 전문 검수/부하/전체 디자인 QA는 남음. 기기 종료와 강제 종료 시에는 persisted 마지막 성공 전이만 보존하고 새 화면에서 명시 안전 재확인. 운영 API 과금·실제 결제·배포 없음.
