@@ -14,6 +14,8 @@ internal data class PrivateRecordRow(val owner:String,val slot:String,val revisi
     fun all(owner:String):List<PrivateRecordRow>
     @Query("SELECT COUNT(*) FROM private_records WHERE owner=:owner")
     fun count(owner:String):Int
+    @Query("SELECT COALESCE(SUM(length(encrypted)),0) FROM private_records WHERE owner=:owner")
+    fun bytes(owner:String):Long
     @Insert(onConflict=OnConflictStrategy.ABORT)
     fun insert(row:PrivateRecordRow)
     @Query("UPDATE private_records SET revision=:next, encrypted=:encrypted WHERE owner=:owner AND slot=:slot AND revision=:expected")

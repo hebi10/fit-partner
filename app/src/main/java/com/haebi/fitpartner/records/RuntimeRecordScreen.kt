@@ -27,7 +27,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 private enum class RecordPage(val label:String){HEALTH("신체·식단 기록"),WORKOUT("수동 운동 기록"),REPORT("기록 기반 보고서")}
-private data class DeleteTarget(val kind:String,val id:String,val revision:Long)
+private data class DeleteTarget(val kind:String,val id:String,val version:RecordVersion)
 private fun formatted(v:Int?,places:Int)=v?.let{BigDecimal(it).movePointLeft(places).stripTrailingZeros().toPlainString()}.orEmpty()
 private fun scaled(value:String,places:Int):Int?{
     if(value.isBlank())return null
@@ -155,12 +155,12 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     }
     target?.let{t->
         AlertDialog(onDismissRequest={target=null},title={Text("기록 삭제")},text={Text("선택한 로컬 기록을 삭제합니다. 복구할 수 없습니다.")},
-            confirmButton={TextButton(onClick={target=null;execute("기록을 삭제했습니다."){repo.remove(t.kind,t.id,t.revision)}}){Text("삭제")}},
+            confirmButton={TextButton(onClick={target=null;execute("기록을 삭제했습니다."){repo.remove(t.kind,t.id,t.version)}}){Text("삭제")}},
             dismissButton={TextButton(onClick={target=null}){Text("취소")}})
     }
 }
 
-@Composable private fun HealthForm(day:RecordDay,date:LocalDate,zone:String,busy:Boolean,saveCheck:(Long,DailyCheckIn)->Unit,saveMeal:(Long,MealRecord)->Unit,
+@Composable private fun HealthForm(day:RecordDay,date:LocalDate,zone:String,busy:Boolean,saveCheck:(RecordVersion?,DailyCheckIn)->Unit,saveMeal:(RecordVersion?,MealRecord)->Unit,
     delete:(DeleteTarget)->Unit,invalid:()->Unit){
     val check=day.checkIn
     var weight by remember{mutableStateOf(formatted(check?.value?.weightGrams,3))}
@@ -175,9 +175,9 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     RecordField("컨디션 (1~5)",condition,{condition=it},"runtime_condition",busy)
     RecordButton("신체 기록 저장","runtime_save_check",!busy){
         val value=runCatching{DailyCheckIn(date,zone,scaled(weight,3),integer(sleep),integer(condition),integer(water))}.getOrNull()
-        if(value==null)invalid()else saveCheck(check?.revision?:0,value)
+        if(value==null)invalid()else saveCheck(check?.version,value)
     }
-    if(check!=null)RecordButton("신체 기록 삭제","runtime_delete_check",!busy){delete(DeleteTarget("checkin",date.toString(),check.revision))}
+    if(check!=null)RecordButton("신체 기록 삭제","runtime_delete_check",!busy){delete(DeleteTarget("checkin",date.toString(),check.version))}
     HorizontalDivider()
     Text("식단 기록",style=MaterialTheme.typography.titleLarge)
     var edit by remember{mutableStateOf<RecordValue<MealRecord>?>(null)}
@@ -199,7 +199,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         Text(row.value.nutrition?.effective?.energyKcal?.let{"입력 열량 $it kcal"}?:"열량 미입력")
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             TextButton(onClick={select(row)},enabled=!busy){Text("수정")}
-            TextButton(onClick={delete(DeleteTarget("meal",row.value.id,row.revision))},enabled=!busy){Text("삭제")}
+            TextButton(onClick={delete(DeleteTarget("meal",row.value.id,row.version))},enabled=!busy){Text("삭제")}
         }
         HorizontalDivider()
     }
@@ -219,12 +219,12 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
             val nutrition=if(listOf(energy,p,c,f).all{it==null})null else NutritionEntry(Nutrients(energy,p,c,f),NutritionSource.USER_ENTERED)
             MealRecord(edit?.value?.id?:UUID.randomUUID().toString(),date,zone,type,name.trim(),integer(amount),nutrition)
         }.getOrNull()
-        if(v==null)invalid()else saveMeal(edit?.revision?:0,v)
+        if(v==null)invalid()else saveMeal(edit?.version,v)
     }
     if(edit!=null)RecordButton("새 식단 입력","runtime_meal_cancel",!busy){select(null)}
 }
 
-@Composable private fun WorkoutForm(day:RecordDay,date:LocalDate,zone:String,busy:Boolean,save:(Long,ManualWorkout)->Unit,delete:(DeleteTarget)->Unit,invalid:()->Unit){
+@Composable private fun WorkoutForm(day:RecordDay,date:LocalDate,zone:String,busy:Boolean,save:(RecordVersion?,ManualWorkout)->Unit,delete:(DeleteTarget)->Unit,invalid:()->Unit){
     var edit by remember{mutableStateOf<RecordValue<ManualWorkout>?>(null)}
     var exercise by remember{mutableStateOf("")}
     var planned by remember{mutableStateOf("")}
@@ -245,7 +245,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         Text("완료 "+row.value.sets.size+"/"+row.value.plannedSets+"세트")
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             TextButton(onClick={select(row)},enabled=!busy){Text("수정")}
-            TextButton(onClick={delete(DeleteTarget("workout",row.value.id,row.revision))},enabled=!busy){Text("삭제")}
+            TextButton(onClick={delete(DeleteTarget("workout",row.value.id,row.version))},enabled=!busy){Text("삭제")}
         }
         HorizontalDivider()
     }
@@ -275,7 +275,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
             val outcome=stop?:if(sets.size==count)WorkoutOutcome.COMPLETE else WorkoutOutcome.PARTIAL
             ManualWorkout(edit?.value?.id?:UUID.randomUUID().toString(),date,zone,exercise.trim(),count,sets.toList(),outcome)
         }.getOrNull()
-        if(v==null)invalid()else save(edit?.revision?:0,v)
+        if(v==null)invalid()else save(edit?.version,v)
     }
     if(edit!=null)RecordButton("새 운동 입력","runtime_workout_cancel",!busy){select(null)}
 }

@@ -10,7 +10,8 @@ import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Callable
 
-internal data class RecordValue<T>(val revision:Long,val value:T)
+internal data class RecordVersion(val slot:String,val revision:Long)
+internal data class RecordValue<T>(val version:RecordVersion,val value:T)
 internal data class RecordDay(
     val checkIn:RecordValue<DailyCheckIn>?,
     val meals:List<RecordValue<MealRecord>>,
@@ -39,7 +40,8 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         return Entry(row,j.getString("kind"),j.getString("id"),j.getString("value"))
     }
     private fun all(dao:PrivateRecordDao):List<Entry>{
-        val rows=dao.all(owner);check(rows.size<=MAX_ROWS)
+        check(dao.count(owner)<=MAX_ROWS&&dao.bytes(owner)<=MAX_BYTES)
+        val rows=dao.all(owner)
         val entries=rows.map(::decode)
         check(entries.map{it.kind to it.id}.distinct().size==entries.size)
         return entries
@@ -54,35 +56,38 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
             }finally{db.close()}
         }
     }
-    private fun put(dao:PrivateRecordDao,kind:String,id:String,expected:Long,value:String):Long{
-        require(expected in 0 until 1_000_000_000_000L)
+    private fun put(dao:PrivateRecordDao,kind:String,id:String,expected:RecordVersion?,value:String):RecordVersion{
         val current=all(dao).singleOrNull{it.kind==kind&&it.id==id}
-        if((current?.row?.revision?:0L)!=expected)throw RecordConflict()
+        val previous=current?.row?.let{RecordVersion(it.slot,it.revision)}
+        if(previous!=expected)throw RecordConflict()
+        val revision=previous?.revision?:0L
+        require(revision in 0 until 1_000_000_000_000L)
         if(current==null)check(dao.count(owner)<MAX_ROWS){"Local record capacity reached"}
         val slot=current?.row?.slot?:UUID.randomUUID().toString()
-        val next=expected+1
+        val next=revision+1
         val raw=JSONObject().put("schema",1).put("kind",kind).put("id",id).put("value",value).toString()
         val protected=cipher.encrypt(slot,next,raw,dao.count(owner)==0)
+        check(dao.bytes(owner)-(current?.row?.encrypted?.size?:0)+protected.size<=MAX_BYTES){"Local record capacity reached"}
         if(current==null)dao.insert(PrivateRecordRow(owner,slot,next,protected))
-        else if(dao.replace(owner,slot,expected,next,protected)!=1)throw RecordConflict()
-        return next
+        else if(dao.replace(owner,slot,revision,next,protected)!=1)throw RecordConflict()
+        return RecordVersion(slot,next)
     }
-    suspend fun saveCheckIn(expected:Long,value:DailyCheckIn):Long=operation(true){
+    suspend fun saveCheckIn(expected:RecordVersion?,value:DailyCheckIn):RecordVersion=operation(true){
         put(it,"checkin",value.date.toString(),expected,HealthSnapshot.encode(value))
     }
-    suspend fun saveMeal(expected:Long,value:MealRecord):Long=operation(true){
+    suspend fun saveMeal(expected:RecordVersion?,value:MealRecord):RecordVersion=operation(true){
         // This entry point is manual only. Never label user-supplied values as provider estimates.
         require(value.nutrition==null||value.nutrition.originalSource==NutritionSource.USER_ENTERED)
         require(value.foodName.none{it.isISOControl()})
         put(it,"meal",value.id,expected,HealthSnapshot.encode(value))
     }
-    suspend fun saveWorkout(expected:Long,value:ManualWorkout):Long=operation(true){
+    suspend fun saveWorkout(expected:RecordVersion?,value:ManualWorkout):RecordVersion=operation(true){
         put(it,"workout",value.id,expected,ManualWorkoutCodec.encode(value))
     }
-    suspend fun remove(kind:String,id:String,expected:Long)=operation(false){dao->
-        require(kind in setOf("checkin","meal","workout")&&expected>0)
+    suspend fun remove(kind:String,id:String,expected:RecordVersion)=operation(false){dao->
+        require(kind in setOf("checkin","meal","workout")&&expected.revision>0)
         val entry=all(dao).singleOrNull{it.kind==kind&&it.id==id}?:throw RecordConflict()
-        if(entry.row.revision!=expected||dao.remove(owner,entry.row.slot,expected)!=1)throw RecordConflict()
+        if(RecordVersion(entry.row.slot,entry.row.revision)!=expected||dao.remove(owner,entry.row.slot,expected.revision)!=1)throw RecordConflict()
     }
     /** Whole-account local purge also works if encrypted records cannot be decoded.
      * First delete the owner's key. If SQL deletion fails, rows remain unreadable and purge may be retried.
@@ -96,9 +101,9 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     suspend fun overview(day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview=operation(true){dao->
         require(!day.isAfter(asOf))
         val entries=all(dao)
-        val checks=entries.filter{it.kind=="checkin"}.map{e->RecordValue(e.row.revision,HealthSnapshot.checkIn(e.value).also{check(it.date.toString()==e.id)})}
-        val meals=entries.filter{it.kind=="meal"}.map{e->RecordValue(e.row.revision,HealthSnapshot.meal(e.value).also{check(it.id==e.id)})}
-        val workouts=entries.filter{it.kind=="workout"}.map{e->RecordValue(e.row.revision,ManualWorkoutCodec.decode(e.value).also{check(it.id==e.id)})}
+        val checks=entries.filter{it.kind=="checkin"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.checkIn(e.value).also{check(it.date.toString()==e.id)})}
+        val meals=entries.filter{it.kind=="meal"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.meal(e.value).also{check(it.id==e.id)})}
+        val workouts=entries.filter{it.kind=="workout"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),ManualWorkoutCodec.decode(e.value).also{check(it.id==e.id)})}
         val window=ReportWindow.of(period,day)
         val report=ReportAggregator.calculate(window,asOf,null,
             workouts.map{it.value.fact()},checks.map{it.value.let{v->CheckInFact(v.date,v.weightGrams,v.sleepMinutes,v.waterMl,v.condition)}},
@@ -107,5 +112,5 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
             meals.filter{it.value.date==day}.sortedBy{it.value.id},
             workouts.filter{it.value.date==day}.sortedBy{it.value.id}),report)
     }
-    private companion object{val lock=Any();const val MAX_ROWS=5000}
+    private companion object{val lock=Any();const val MAX_ROWS=5000;const val MAX_BYTES=8L*1024*1024}
 }
