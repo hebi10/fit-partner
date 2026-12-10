@@ -71,6 +71,29 @@ export class RuntimeMealPhotoLedger{
   // Recheck consent and generation immediately before provider dispatch.
   await load();return bytes;
  }
+ /** Only the handler's pre-provider failure path may release a proven unsent reservation.
+  * Never release unknown usage or accept a client assertion about provider dispatch.
+  */
+ async releaseUnsent(uid,id){
+  const owner=ownerKey(uid),ref=this.#request(id);
+  return this.#db.runTransaction(async tx=>{
+   const r=row(await tx.get(ref));
+   if(!r||r.owner!==owner||r.operation!=='meal-photo')fail(404,'reservation_not_found');
+   if(r.status==='released')return {status:'released'};
+   if(r.status!=='reserved')fail(409,'reservation_not_available');
+   if(!validInt(r.reserved,1))fail(503,'ledger_integrity_error');
+   const oRef=this.#owner(owner),uRef=this.#usage(owner,r.window),gRef=this.#control(),periodRef=this.#ref('runtimeAiPhotoPeriods/'+digest([owner,r.window,r.photoId]));
+   const [o,u,g,p]=await Promise.all([tx.get(oRef),tx.get(uRef),tx.get(gRef),tx.get(periodRef)]);
+   const usage=checked(u,{},fields),global=checked(g,{},['outstanding']);
+   if(row(o)?.active!==id||row(p)?.requestId!==id||!validInt(usage.photoCount,1,20)||usage.reserved<r.reserved||global.outstanding<r.reserved)fail(503,'ledger_integrity_error');
+   tx.set(ref,{...r,status:'released',releasedAt:this.#clock(),reason:'not_sent'});
+   tx.set(oRef,{active:null});
+   tx.set(uRef,{...usage,reserved:usage.reserved-r.reserved,photoCount:usage.photoCount-1});
+   tx.set(gRef,{...global,outstanding:global.outstanding-r.reserved});
+   tx.delete(periodRef);
+   return {status:'released'};
+  });
+ }
  async unknown(uid,id){
   const owner=ownerKey(uid),ref=this.#request(id);
   await this.#db.runTransaction(async tx=>{const r=row(await tx.get(ref));if(!r||r.owner!==owner||r.operation!=='meal-photo')fail(404,'reservation_not_found');if(r.status==='reserved')tx.set(ref,{...r,status:'unknown'})});
@@ -107,8 +130,11 @@ export function createMealPhotoHandler({verifyIdentity,ledger,objects,provider})
   if(request?.method!=='POST'||request.path!=='/v1/ai/meal-photo')fail(404,'unknown_ai_route');
   const uid=await verifyIdentity(request.headers),r=await ledger.reserve(uid,request.body);
   if(r.replay)return {status:r.status,replay:true,...(r.estimate?{estimate:r.estimate}:{})};
+  let image;
+  try{image=await ledger.imageForSend(uid,r.id,objects)}
+  catch(e){await ledger.releaseUnsent(uid,r.id);throw e;}
   let result;
-  try{const image=await ledger.imageForSend(uid,r.id,objects);result=await provider(image,r.pricing)}
+  try{result=await provider(image,r.pricing)}
   catch{await ledger.unknown(uid,r.id);fail(503,'provider_result_unknown')}
   return ledger.settle(uid,r.id,result);
  };

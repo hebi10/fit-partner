@@ -89,6 +89,20 @@ test('private media lifecycle, moderated publication, consent epoch and shared m
  await reports.settle(a,report.id,{usage:{inputTokens:100,outputTokens:20},factIds:['sleep']});
  const budget=(await db.doc('runtimeAiUsage/'+digest([ownerKey(a),'paid:2026-12'])).get()).data();
  assert.equal(budget.count,1);assert.equal(budget.photoCount,1);assert.equal(budget.spent,280);assert.equal(budget.reserved,0);
+ // Provider was provably never invoked when the object read failed before dispatch.
+ const unsentPhoto=await media.upload(a,upload('fixture-meal-unsent','meal'));
+ const unsentInput={...mealInput,photoId:unsentPhoto.id,photoRevision:unsentPhoto.revision,requestKey:'fixture-meal-unsent-001'};
+ let providerCalls=0;
+ const handler=createMealPhotoHandler({verifyIdentity:async()=>a,ledger,objects:{get:async()=>{throw Error('synthetic pre-send read failure')}},
+  provider:async()=>{providerCalls++;throw Error('must not dispatch')}});
+ await assert.rejects(handler({method:'POST',path:'/v1/ai/meal-photo',body:unsentInput}),/synthetic pre-send read failure/);
+ assert.equal(providerCalls,0);
+ const released=await ledger.reserve(a,unsentInput);assert.equal(released.status,'released');assert.equal(released.replay,true);
+ const afterRelease=(await db.doc('runtimeAiUsage/'+digest([ownerKey(a),'paid:2026-12'])).get()).data();
+ assert.equal(afterRelease.photoCount,1);assert.equal(afterRelease.spent,280);assert.equal(afterRelease.reserved,0);
+ const retry=await ledger.reserve(a,{...unsentInput,requestKey:'fixture-meal-unsent-002'});
+ assert.equal(retry.replay,false);
+ await ledger.releaseUnsent(a,retry.id);
  const other=await media.upload(a,upload('fixture-meal-002','meal'));
  const hold=await ledger.reserve(a,{...mealInput,photoId:other.id,photoRevision:other.revision,requestKey:'fixture-meal-request-002'});
  await media.consent(a,{version:'v1',accepted:false,expectedRevision:5});
