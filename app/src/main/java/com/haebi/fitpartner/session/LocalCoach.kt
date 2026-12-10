@@ -11,7 +11,7 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import java.util.UUID
 
-/** Foreground demo only. Never selects a network-required voice or sends health records to TTS. */
+/** Foreground only. Never selects a network-required voice or sends health records to TTS. */
 internal class LocalCoach(
     context: Context,
     private val onAvailability: (Boolean) -> Unit,
