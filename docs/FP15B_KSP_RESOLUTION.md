@@ -1,0 +1,4 @@
+# FP-15B · KSP CI 의존성 조회 안정화
+2026-12-10. 병합 후 main 385592009fdc3e51a8613412bd798d1d4dd4e709 Android 48498142102와 Auth 48498142031가 동일 KSP marker artifact (2.3.12) 조회에서 3회 시도 후 실패. 테스트/컴파일 이전 오류. PR #32 동일 코드의 기존 8개 검사 성공 이력과 구분. 네트워크/저장소 내부의 정확한 원인은 로그만으로 확정하지 않음.
+공식 KSP tag 2.3.12의 gradle-plugin/build.gradle.kts에서 plugin ID와 artifactId symbol-processing-gradle-plugin 확인: https://github.com/google/ksp/blob/2.3.12/gradle-plugin/build.gradle.kts . Gradle 공식 pluginManagement resolutionStrategy/useModule 경로 https://docs.gradle.org/8.13/userguide/plugins_intermediate.html .
+기존 버전 카탈로그의 정확 버전 요청을 직접 구현 모듈로 매핑하고 KSP 그룹의 불필요한 Google Maven 조회를 제외한다. 공식 Maven Central 및 Gradle Plugin Portal 유지, 신규 mirror/동적 버전/의존성 검증 우회 없음. 기존 제한적 retry에 직접 구현 모듈 조회 실패만 포함하고 컴파일/Lint/계측 실패 retry 금지 유지. Auth workflow trigger에 settings 및 retry script 포함. 실제 CI 재검증 필수, 외부 저장소 전체 장애를 해결했다는 의미 아님.
