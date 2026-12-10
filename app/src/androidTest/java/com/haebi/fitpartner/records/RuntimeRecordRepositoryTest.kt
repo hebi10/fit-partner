@@ -19,7 +19,7 @@ import java.security.KeyStore
 class RuntimeRecordRepositoryTest{
     @Test fun encryptedOwnerRecordsRoundTripAndReportWithRevisionAndDeletion()=runBlocking{
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
-        val a="fixture-record-"+UUID.randomUUID(), b="fixture-record-"+UUID.randomUUID()
+        val a="fixture-record-"+UUID.randomUUID(); val b="fixture-record-"+UUID.randomUUID()
         var uid:String?=a;var allowed=true
         fun repo(owner:String)=RuntimeRecordRepository(ctx,owner,{uid},{allowed})
         val first=repo(a);val second=repo(b)
