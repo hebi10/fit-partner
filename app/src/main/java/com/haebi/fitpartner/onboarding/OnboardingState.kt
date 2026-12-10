@@ -123,7 +123,13 @@ object OnboardingValidation {
             if (runCatching { ZoneId.of(draft.timezone) }.isFailure) setOf(ValidationIssue.INVALID_TIMEZONE) else emptySet()
 
     fun submission(draft: OnboardingDraft): ProfileSubmission? {
-        if (all(draft).isNotEmpty() || draft.consent.accessMode() != AccessMode.AI_ELIGIBLE) return null
+        if (draft.consent.accessMode() != AccessMode.AI_ELIGIBLE) return null
+        return profileSubmission(draft)
+    }
+
+    /** Non-AI profile save remains available when optional health or AI consent is declined. */
+    fun profileSubmission(draft: OnboardingDraft): ProfileSubmission? {
+        if (all(draft).isNotEmpty()) return null
         return ProfileSubmission(
             draft.consent.version, draft.consent.adultConfirmed, draft.consent.termsAccepted,
             draft.consent.privacyAccepted, draft.consent.healthDataAccepted, draft.consent.externalAiAccepted,

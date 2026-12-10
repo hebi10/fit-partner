@@ -14,8 +14,8 @@ props = (root / "gradle/wrapper/gradle-wrapper.properties").read_text()
 assert "distributionSha256Sum=20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78" in props
 assert "gradle-8.13-bin.zip" in props
 manifest = ET.parse(root / "app/src/main/AndroidManifest.xml").getroot()
-assert not manifest.findall("uses-permission"), "FP-03 requires no runtime or network permissions"
 ns = "{http://schemas.android.com/apk/res/android}"
+assert {p.get(ns + "name") for p in manifest.findall("uses-permission")} == {"android.permission.INTERNET"}, "Only reviewed HTTPS network permission allowed"
 app = manifest.find("application")
 assert app is not None and app.get(ns + "allowBackup") == "false"
 assert app.get(ns + "usesCleartextTraffic") == "false"
@@ -47,7 +47,16 @@ if debug_manifest.exists():
     assert len(domains) == 1 and domains[0].text == "10.0.2.2" and domains[0].get("includeSubdomains") == "false"
     gradle_app = (root / "app/build.gradle.kts").read_text()
     assert "debugImplementation(libs.firebase.auth.debug)" in gradle_app
-    assert not re.search(r"(?im)^\s*(?:implementation|releaseImplementation)\s*\(.*firebase", gradle_app)
+    assert "releaseImplementation(libs.firebase.auth.debug)" in gradle_app
+    assert "releaseImplementation(libs.firebase.appcheck.playintegrity)" in gradle_app
+    assert 'providers.gradleProperty("fpRuntimeEnabled").orElse("false")' in gradle_app
+    assert not re.search(r"(?im)^\s*implementation\s*\(.*firebase", gradle_app)
+    release_auth = (root / "app/src/release/java/com/haebi/fitpartner/onboarding/PlatformAuth.kt").read_text()
+    assert "useEmulator" not in release_auth and "demo-emulator" not in release_auth
+    assert "PlayIntegrityAppCheckProviderFactory" in release_auth
+    assert "FP_RUNTIME_ENABLED" in release_auth
+    release_transport = (root / "app/src/main/java/com/haebi/fitpartner/runtime/RuntimeHttpsClient.kt").read_text()
+    assert "HttpsURLConnection" in release_transport and "instanceFollowRedirects = false" in release_transport
 # Billing SDK is debug-only until production verification and release approval.
 billing_gradle = (root / "app/build.gradle.kts").read_text()
 if "libs.play.billing" in billing_gradle:
@@ -61,7 +70,7 @@ for version in catalog["versions"].values():
     assert re.fullmatch(r"\d+(?:\.\d+)+", version), "Floating or prerelease version"
 # Direct dependency provenance. Full transitive license/vulnerability review remains a release gate.
 for entry in catalog["libraries"].values():
-    assert entry["module"].startswith(("androidx.", "junit:junit")) or entry["module"] in {"com.google.firebase:firebase-auth", "com.android.billingclient:billing"}, "New dependency requires review"
+    assert entry["module"].startswith(("androidx.", "junit:junit")) or entry["module"] in {"com.google.firebase:firebase-auth", "com.google.firebase:firebase-appcheck-playintegrity", "com.android.billingclient:billing"}, "New dependency requires review"
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
 for path in filter(None, tracked):
     p = Path(path)
@@ -70,4 +79,4 @@ for path in filter(None, tracked):
     if p.suffix in {".kt", ".kts", ".xml", ".toml", ".properties", ".yml", ".yaml", ".json", ".mjs", ".js", ".ts", ".rules"}:
         content = (root / p).read_text(encoding="utf-8")
         assert not re.search(r"(?:sk-[A-Za-z0-9_-]{24,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35})", content), f"Potential credential in {path}"
-print("FP-03 wrapper, no permissions/backup, no release workflow, pinned actions, direct dependencies and tracked-secret checks passed")
+print("FP-03 wrapper, reviewed HTTPS permission/no backup, no release workflow, pinned actions, direct dependencies and tracked-secret checks passed")

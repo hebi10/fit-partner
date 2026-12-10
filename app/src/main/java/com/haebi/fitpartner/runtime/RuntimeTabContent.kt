@@ -1,0 +1,91 @@
+package com.haebi.fitpartner.runtime
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.haebi.fitpartner.navigation.AppTab
+import com.haebi.fitpartner.onboarding.Goal
+import com.haebi.fitpartner.onboarding.OnboardingDraft
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus)
+
+private fun stateText(state:String)=when(state){
+    "profile_required"->"프로필 등록 필요"
+    "consent_required"->"AI 선택 동의 필요"
+    "trial_not_started"->"무료 체험 미시작"
+    "trial_active"->"무료 체험 이용 중"
+    "trial_expired"->"무료 체험 만료"
+    "paid_active"->"구독 이용 중"
+    "paid_grace"->"결제 유예 기간"
+    "paid_canceled"->"구독 해지 예약 · 유효기간 내 이용 가능"
+    "pending"->"구매 처리 중"
+    "paused"->"구독 일시중지"
+    "hold"->"결제 보류"
+    "expired"->"구독 만료"
+    "pending_canceled"->"구매 취소"
+    "revoked"->"구독 권한 철회"
+    "acknowledgement_required"->"구매 확인 필요"
+    else->"서버 결제 재확인 필요"
+}
+
+@Composable fun RuntimeTabContent(tab:AppTab,home:RuntimeHome,modifier:Modifier=Modifier,
+    onEdit:()->Unit,onRefresh:()->Unit,onLogout:()->Unit,busy:Boolean,error:Boolean){
+    val profile=home.profile;val account=home.account
+    Column(modifier.testTag("runtime_screen_"+tab.key).verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Text("Fit Partner",style=MaterialTheme.typography.labelLarge)
+        Text(when(tab){AppTab.STATUS->"나의 상태";AppTab.WORKOUT->"운동";AppTab.COMMUNITY->"사진·소통";AppTab.SERVICE->"서비스";AppTab.SETTINGS->"설정"},style=MaterialTheme.typography.headlineMedium)
+        HorizontalDivider()
+        when(tab){
+            AppTab.STATUS->{
+                Text("저장된 프로필",style=MaterialTheme.typography.titleLarge)
+                Text("목표: "+when(profile.basic.goal){Goal.FAT_LOSS->"체지방 감량";Goal.MUSCLE_GAIN->"근육량 증가";Goal.FITNESS->"체력 증진";null->"미입력"})
+                if(profile.consent.healthDataAccepted){
+                    Text("키: "+profile.basic.heightCm.ifBlank{"미입력"}+if(profile.basic.heightCm.isNotBlank())" cm" else "")
+                    Text("체중: "+profile.basic.weightKg.ifBlank{"미입력"}+if(profile.basic.weightKg.isNotBlank())" kg" else "")
+                }
+                Text("운동 계획: 주 "+profile.training.weeklyDays+"일")
+                Text("운동 기록·AI 보고서는 서버 기록 연결 및 검증 후 제공됩니다. 아직 기록을 조회하지 않았습니다.")
+                Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("프로필 수정")}
+            }
+            AppTab.WORKOUT->{
+                Text("주 "+profile.training.weeklyDays+"일 운동 목표",style=MaterialTheme.typography.titleLarge)
+                Text("검수된 운동 종목 및 개인 맞춤 계획 생성이 활성화되기 전입니다. AI 운동 계획과 체험은 시작되지 않습니다.")
+            }
+            AppTab.COMMUNITY->{
+                Text("비공개 사진·커뮤니티",style=MaterialTheme.typography.titleLarge)
+                Text("사진 업로드 및 공개 게시물은 실제 운영 저장소와 사용자 화면의 검증 이후 제공합니다. 현재 공개 또는 저장 요청은 전송되지 않습니다.")
+            }
+            AppTab.SERVICE->{
+                Text(stateText(account.serviceState),style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("runtime_service_state"))
+                account.expiresAt?.let{millis->
+                    val formatted=DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm").withZone(ZoneId.of("Asia/Seoul")).format(Instant.ofEpochMilli(millis))
+                    Text("서버 확인 유효기간: "+formatted+" (한국 시간)")
+                }
+                Text("7일 체험은 첫 맞춤 계획 저장 성공 이후 시작하며 자동 결제되지 않습니다.")
+                Text("월 9,900원은 기획 가격입니다. 실제 Google Play 상품·구매 연동은 아직 제공되지 않습니다.")
+            }
+            AppTab.SETTINGS->{
+                Text("내 계정",style=MaterialTheme.typography.titleLarge)
+                Text("건강정보 처리: "+if(profile.consent.healthDataAccepted)"동의" else "미동의")
+                Text("외부 AI 처리: "+if(profile.consent.externalAiAccepted)"동의" else "미동의")
+                Text("사진 저장: "+if(account.photoConsent)"동의" else "미동의")
+                Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
+                OutlinedButton(onClick=onLogout,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_logout")){Text("로그아웃")}
+                Text("전체 데이터 내보내기 및 계정 삭제 연동은 정식 서비스 활성화 전 검증이 필요합니다.")
+            }
+        }
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(error)Text("서버 정보를 확인하지 못했습니다.",color=MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick=onRefresh,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_refresh")){Text("서버 정보 새로고침")}
+        Text("서버 확인 시점의 상태입니다. AI 사용·구매 권한은 각 요청에서 다시 검증합니다.",style=MaterialTheme.typography.bodySmall)
+    }
+}

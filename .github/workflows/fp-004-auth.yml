@@ -9,6 +9,13 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'ci/firebase-auth-emulator.json'
+      - 'ci/run_runtime_e2e.sh'
+      - 'app/src/**/runtime/**'
+      - 'server/runtime/**'
+      - 'server/demo-runtime-profile.mjs'
+      - 'server/firebase.json'
+      - 'server/firestore.rules'
+      - 'server/firestore.indexes.json'
       - 'server/package.json'
       - 'server/package-lock.json'
       - '.github/workflows/fp-004-auth.yml'
@@ -22,6 +29,13 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'ci/firebase-auth-emulator.json'
+      - 'ci/run_runtime_e2e.sh'
+      - 'app/src/**/runtime/**'
+      - 'server/runtime/**'
+      - 'server/demo-runtime-profile.mjs'
+      - 'server/firebase.json'
+      - 'server/firestore.rules'
+      - 'server/firestore.indexes.json'
       - 'server/package.json'
       - 'server/package-lock.json'
       - '.github/workflows/fp-004-auth.yml'
@@ -45,7 +59,9 @@ jobs:
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            21
+            17
           cache: gradle
       - name: Install emulator-only CLI
         run: npm --prefix server ci --ignore-scripts --no-audit --no-fund
@@ -57,7 +73,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Android SDK to isolated Firebase Auth
+      - name: Android SDK to isolated Firebase Auth and runtime HTTP
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 36
@@ -65,7 +81,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: '"./server/node_modules/.bin/firebase" emulators:exec --only auth --project demo-fit-partner-fp05 --config ci/firebase-auth-emulator.json "bash ci/run_gradle_with_backoff.sh :app:connectedDebugAndroidTest -PfpAuthEmulatorTest=true -Pandroid.testInstrumentationRunnerArguments.class=com.haebi.fitpartner.onboarding.FirebaseAuthEmulatorTest"'
+          script: 'JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" ./server/node_modules/.bin/firebase emulators:exec --only auth,firestore --project demo-fit-partner-fp05 --config server/firebase.json "bash ci/run_runtime_e2e.sh"'
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4

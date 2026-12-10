@@ -1,0 +1,4 @@
+# FP-05E 실제 HTTP 연결 및 프로필 호스트 후보
+2026-12-10. PR #29 병합 main 기반. 기존 createRuntime을 Node HTTP 요청 경계와 연결: 정확한 route/method, Auth+App Check preflight 후 body 읽기, 크기·UTF-8 JSON·동시 요청 제한, 재검증 및 durable UID rate limit, no-store 및 오류 코드 최소화. 네이티브 앱 경로만 허용, 브라우저 origin 거절. /v1/account/status는 실제 server-derived 최소 projection(권한/만료·동의·feature flags), 결제 토큰/owner/관리자 정보 제외. 실제 접근 권한 판단은 기존 각 operation에서 다시 검증.
+프로필 전용 실행 후보 server/start-profile.mjs는 Admin SDK ADC, 명시 project/app ID, approved v1 policies/managed HTTPS ingress flag, emulator 금지. 운영 config 없이 실패하며 import/start 자동 실행·CI 배포 없음. 실제 HTTPS termination·IP/edge abuse 방어·서비스 계정 최소 권한·runtime 전용 production dependencies/lock·Cloud Run 등 호스팅 리소스 승인·실제 App Check 검증은 별도. 운영 서비스 초기 활성화는 profile/status만; AI/결제/미디어는 비활성. 실제 운영 시작·인증/과금·리소스 변경 없음. 
+테스트: HTTP unit 3건, 실제 Auth/Firestore emulator HTTP 1건. App Check synthetic adapter. 합성 프로필, 계정 격리, revision 충돌, 서버 권한 미부여, upstream 오류 미노출.

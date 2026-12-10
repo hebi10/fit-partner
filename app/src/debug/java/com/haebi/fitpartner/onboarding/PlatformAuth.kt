@@ -64,6 +64,7 @@ object PlatformAuth {
                 }
             }
         }
+        override fun currentUid():String? = if(configured)auth.currentUser?.uid else null
         override fun signOut() { if (configured) auth.signOut() }
     }
     private var configured = false
