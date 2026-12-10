@@ -250,7 +250,22 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         reps="";load="";rpe=""
     }
     Text("수행한 운동만 기록합니다. 통증이나 이상 증상이 있으면 운동을 중단하세요. 자동 운동 추천이나 자세 판정은 제공하지 않습니다.")
-    if(day.workouts.isEmpty())Text("등록한 운동이 없습니다.")
+    if(day.workouts.isEmpty()&&day.guidedSessions.isEmpty())Text("등록한 운동이 없습니다.")
+    if(day.guidedSessions.isNotEmpty()){
+        Text("안내 운동 기록",style=MaterialTheme.typography.titleLarge)
+        day.guidedSessions.forEach{row->key(row.value.state.sessionId){
+            val state=row.value.state
+            Text("완료 세트 "+state.completed.size+"/"+state.plan.exercises.sumOf{it.sets})
+            Text(when(state.phase){
+                com.haebi.fitpartner.session.Phase.COMPLETE->"진행 완료"
+                com.haebi.fitpartner.session.Phase.SAFETY_STOP->"위험 신호 중단"
+                com.haebi.fitpartner.session.Phase.ABORTED->"종료"
+                else->"저장된 진행 기록"
+            })
+            TextButton(onClick={delete(DeleteTarget("session",state.plan.id,row.version))},enabled=!busy){Text("기록 삭제")}
+            HorizontalDivider()
+        }}
+    }
     day.workouts.forEach{row->
         Text(row.value.exercise,style=MaterialTheme.typography.titleMedium)
         Text("완료 "+row.value.sets.size+"/"+row.value.plannedSets+"세트")

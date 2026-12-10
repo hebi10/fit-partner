@@ -3,6 +3,7 @@ package com.haebi.fitpartner.records
 import android.content.Context
 import com.haebi.fitpartner.health.*
 import com.haebi.fitpartner.report.*
+import com.haebi.fitpartner.session.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -15,7 +16,8 @@ internal data class RecordValue<T>(val version:RecordVersion,val value:T)
 internal data class RecordDay(
     val checkIn:RecordValue<DailyCheckIn>?,
     val meals:List<RecordValue<MealRecord>>,
-    val workouts:List<RecordValue<ManualWorkout>>
+    val workouts:List<RecordValue<ManualWorkout>>,
+    val guidedSessions:List<RecordValue<GuidedSessionRecord>> = emptyList()
 )
 internal data class RecordOverview(val day:RecordDay,val report:ReportMetrics)
 internal class RecordConflict:IllegalStateException("Record changed; reload required")
@@ -36,7 +38,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     private fun decode(row:PrivateRecordRow):Entry{
         val j=JSONObject(cipher.decrypt(row))
-        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout"))
+        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session"))
         return Entry(row,j.getString("kind"),j.getString("id"),j.getString("value"))
     }
     private fun all(dao:PrivateRecordDao):List<Entry>{
@@ -84,8 +86,45 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     suspend fun saveWorkout(expected:RecordVersion?,value:ManualWorkout):RecordVersion=operation(true){
         put(it,"workout",value.id,expected,ManualWorkoutCodec.encode(value))
     }
+    private fun guided(dao:PrivateRecordDao):List<RecordValue<GuidedSessionRecord>> =
+        all(dao).filter{it.kind=="session"}.map{entry->
+            val value=GuidedSessionCodec.decode(entry.value)
+            check(value.state.plan.id==entry.id)
+            RecordValue(RecordVersion(entry.row.slot,entry.row.revision),value)
+        }
+    /** One durable session per verified plan/day. On reopening, an unfinished set is not credited. */
+    suspend fun openGuidedSession(day:VerifiedWorkoutDay,zone:String,now:ClockReading):RecordValue<GuidedSessionRecord> = operation(true){dao->
+        val existing=guided(dao).singleOrNull{it.value.state.plan.id==day.sessionPlan.id}
+        if(existing!=null){
+            check(existing.value.state.plan==day.sessionPlan&&existing.value.date==day.date&&existing.value.zone==zone)
+            val prior=existing.value.state
+            if(prior.terminal||prior.phase==Phase.IDLE)existing
+            else{
+                val recovered=SessionEngine.reduce(prior,SessionAction.Recover,prior.revision,now)
+                check(recovered.rejection==null)
+                val value=existing.value.copy(state=recovered.state)
+                RecordValue(put(dao,"session",day.sessionPlan.id,existing.version,GuidedSessionCodec.encode(value)),value)
+            }
+        }else{
+            val value=GuidedSessionRecord(day.date,zone,SessionState.create(UUID.randomUUID().toString(),day.sessionPlan))
+            RecordValue(put(dao,"session",day.sessionPlan.id,null,GuidedSessionCodec.encode(value)),value)
+        }
+    }
+    suspend fun dispatchGuidedSession(day:VerifiedWorkoutDay,expected:RecordValue<GuidedSessionRecord>,action:SessionAction,now:ClockReading):GuidedTransition = operation(true){dao->
+        val current=guided(dao).singleOrNull{it.value.state.plan.id==day.sessionPlan.id}?:throw RecordConflict()
+        if(current.version!=expected.version||current.value.state.revision!=expected.value.state.revision||
+            current.value.state.sessionId!=expected.value.state.sessionId)throw RecordConflict()
+        check(current.value.state.plan==day.sessionPlan&&current.value.date==day.date)
+        val result=SessionEngine.reduce(current.value.state,action,current.value.state.revision,now)
+        if(result.state.revision==current.value.state.revision)GuidedTransition(current,result)
+        else{
+            val value=current.value.copy(state=result.state)
+            val version=put(dao,"session",day.sessionPlan.id,current.version,GuidedSessionCodec.encode(value))
+            GuidedTransition(RecordValue(version,value),result)
+        }
+    }
     suspend fun remove(kind:String,id:String,expected:RecordVersion)=operation(false){dao->
-        require(kind in setOf("checkin","meal","workout")&&expected.revision>0)
+        require(kind in setOf("checkin","meal","workout","session")&&expected.revision>0)
         val entry=all(dao).singleOrNull{it.kind==kind&&it.id==id}?:throw RecordConflict()
         if(RecordVersion(entry.row.slot,entry.row.revision)!=expected||dao.remove(owner,entry.row.slot,expected.revision)!=1)throw RecordConflict()
     }
@@ -104,13 +143,15 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         val checks=entries.filter{it.kind=="checkin"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.checkIn(e.value).also{check(it.date.toString()==e.id)})}
         val meals=entries.filter{it.kind=="meal"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.meal(e.value).also{check(it.id==e.id)})}
         val workouts=entries.filter{it.kind=="workout"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),ManualWorkoutCodec.decode(e.value).also{check(it.id==e.id)})}
+        val sessions=entries.filter{it.kind=="session"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),GuidedSessionCodec.decode(e.value).also{check(it.state.plan.id==e.id)})}
         val window=ReportWindow.of(period,day)
         val report=ReportAggregator.calculate(window,asOf,null,
-            workouts.map{it.value.fact()},checks.map{it.value.let{v->CheckInFact(v.date,v.weightGrams,v.sleepMinutes,v.waterMl,v.condition)}},
+            workouts.map{it.value.fact()}+sessions.mapNotNull{it.value.fact()},checks.map{it.value.let{v->CheckInFact(v.date,v.weightGrams,v.sleepMinutes,v.waterMl,v.condition)}},
             meals.map{it.value.let{v->MealFact(v.id,v.date,v.nutrition?.effective?.energyKcal,v.nutrition?.source==NutritionSource.AI_ESTIMATE)}})
         RecordOverview(RecordDay(checks.singleOrNull{it.value.date==day},
             meals.filter{it.value.date==day}.sortedBy{it.value.id},
-            workouts.filter{it.value.date==day}.sortedBy{it.value.id}),report)
+            workouts.filter{it.value.date==day}.sortedBy{it.value.id},
+            sessions.filter{it.value.date==day}.sortedBy{it.value.state.sessionId}),report)
     }
     private companion object{val lock=Any();const val MAX_ROWS=5000;const val MAX_BYTES=8L*1024*1024}
 }
