@@ -22,6 +22,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.haebi.fitpartner.records.*
+import com.haebi.fitpartner.community.RuntimeChallengeClient
+import com.haebi.fitpartner.community.AttendanceTracker
+import com.haebi.fitpartner.community.AttendanceTrackingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,7 +57,7 @@ private fun phaseLabel(phase:Phase)=when(phase){
     Phase.SAFETY_STOP->"위험 신호 중단"
     Phase.ABORTED->"운동 종료"
 }
-@Composable internal fun RuntimeGuidedSessionDialog(day:VerifiedWorkoutDay,access:RuntimeRecordAccess,zone:String,onClose:()->Unit,enableTts:Boolean=true){
+@Composable internal fun RuntimeGuidedSessionDialog(day:VerifiedWorkoutDay,access:RuntimeRecordAccess,zone:String,onClose:()->Unit,enableTts:Boolean=true,attendance:RuntimeChallengeClient?=null){
     val context=LocalContext.current.applicationContext
     val repo=remember(access.uid){RuntimeRecordRepository(context,access.uid,access.currentUid,access.healthAllowed)}
     // New controller lifetime deliberately requires an explicit safe resume.
@@ -71,7 +74,7 @@ private fun phaseLabel(phase:Phase)=when(phase){
         usePlatformDefaultWidth=false,securePolicy=SecureFlagPolicy.SecureOn)){
         Surface(Modifier.fillMaxSize()){
             val record=loaded
-            if(record!=null)GuidedSessionContent(day,access,repo,record,boot,onClose,enableTts)
+            if(record!=null)GuidedSessionContent(day,access,repo,record,boot,onClose,enableTts,attendance)
             else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(20.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(if(failed)"저장된 운동 세션을 확인하지 못했습니다." else "운동 세션 불러오는 중")
@@ -83,7 +86,7 @@ private fun phaseLabel(phase:Phase)=when(phase){
 }
 
 @Composable private fun GuidedSessionContent(day:VerifiedWorkoutDay,access:RuntimeRecordAccess,repo:RuntimeRecordRepository,
-    initial:RecordValue<GuidedSessionRecord>,boot:String,onClose:()->Unit,enableTts:Boolean){
+    initial:RecordValue<GuidedSessionRecord>,boot:String,onClose:()->Unit,enableTts:Boolean,attendance:RuntimeChallengeClient?){
     val context=LocalContext.current.applicationContext
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val scope=rememberCoroutineScope()
@@ -105,6 +108,10 @@ private fun phaseLabel(phase:Phase)=when(phase){
     var reps by remember{mutableStateOf("")}
     var weight by remember{mutableStateOf("")}
     var rpe by remember{mutableStateOf("")}
+    var joinChallenge by remember{mutableStateOf(false)}
+    val tracker=remember(access.uid,initial.value.state.sessionId,attendance){attendance?.let{AttendanceTracker(it,scope,access,day)}}
+    val tracking=tracker?.status?.collectAsState()?.value?:AttendanceTrackingState.IDLE
+    DisposableEffect(tracker){onDispose{tracker?.close()}}
     fun now()=ClockReading(SystemClock.elapsedRealtime(),boot)
     fun authorized()=access.currentUid()==access.uid&&access.healthAllowed()
     fun urgent(action:SessionAction)=action==SessionAction.SafetyStop||action==SessionAction.Abort||action==SessionAction.Pause
@@ -127,11 +134,13 @@ private fun phaseLabel(phase:Phase)=when(phase){
             try{
                 var next=action
                 do{
+                    val before=record.value.state
                     val updated=repo.dispatchGuidedSession(day,record,next,now())
                     record=updated.record
                     remaining=SessionEngine.remainingRest(record.value.state,now())
                     if(updated.transition.rejection!=null)message="현재 단계에서는 진행할 수 없습니다."
                     else{
+                        if(record.value.state.revision>before.revision)tracker?.afterLocalCommit(before,next,record.value.state,joinChallenge)
                         if(next is SessionAction.FinishSet&&updated.transition.state.revision>initial.value.state.revision){
                             reps="";weight="";rpe=""
                         }
@@ -147,8 +156,8 @@ private fun phaseLabel(phase:Phase)=when(phase){
                     if(queued==null||record.value.state.terminal)break
                     next=queued
                 }while(true)
-            }catch(e:CancellationException){coach?.stop();throw e}
-            catch(_:Exception){coach?.stop();blocked=true;message="저장 또는 계정 상태를 확인하지 못했습니다. 운동 안내를 중단합니다. 다시 열어 저장된 기록을 확인하세요."}
+            }catch(e:CancellationException){coach?.stop();tracker?.close();throw e}
+            catch(_:Exception){coach?.stop();tracker?.close();blocked=true;message="저장 또는 계정 상태를 확인하지 못했습니다. 운동 안내를 중단합니다. 다시 열어 저장된 기록을 확인하세요."}
             finally{busy=false;if(closing)onClose()}
         }
     }
@@ -195,6 +204,14 @@ private fun phaseLabel(phase:Phase)=when(phase){
         }
         if(message.isNotBlank())Text(message,modifier=Modifier.testTag("guided_message"))
         Text("저장된 수행 세트 "+state.completed.size+"/"+state.plan.exercises.sumOf{it.sets},modifier=Modifier.testTag("guided_count"))
+        if(tracker!=null&&state.phase==Phase.IDLE&&day.date==java.time.LocalDate.now(java.time.ZoneId.of(initial.value.zone))){
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Checkbox(joinChallenge,{joinChallenge=it},enabled=enabled,modifier=Modifier.testTag("guided_attendance_opt_in"))
+                Text("이번 운동의 앱 진행 기록을 주간 출석에 반영 (선택)")
+            }
+            Text("세트 완료 순서만 서버로 전송합니다. 중량·횟수·건강 수치는 보내지 않습니다. 출석보다 안전이 우선입니다.",style=MaterialTheme.typography.bodySmall)
+        }
+        if(tracking!=AttendanceTrackingState.IDLE)Text(tracking.label,modifier=Modifier.testTag("guided_attendance_status"))
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(state.phase in setOf(Phase.IDLE,Phase.INTRO,Phase.PAUSED,Phase.INTERRUPTED)&&!blocked){
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

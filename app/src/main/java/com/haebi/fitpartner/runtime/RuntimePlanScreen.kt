@@ -13,6 +13,7 @@ import com.haebi.fitpartner.records.*
 import android.os.SystemClock
 import java.util.UUID
 import com.haebi.fitpartner.session.*
+import com.haebi.fitpartner.community.canTrackChallenge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -311,6 +312,7 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
             dismissButton={TextButton(onClick={endTarget=null}){Text("취소")}})
     }
     sessionDay?.takeIf{available&&authorized()}?.let{day->
-        key(day.sessionPlan.id){RuntimeGuidedSessionDialog(day,access,zone,onClose={sessionDay=null;reloadToken++},enableTts=enableTts)}
+        key(day.sessionPlan.id){RuntimeGuidedSessionDialog(day,access,zone,onClose={sessionDay=null;reloadToken++},enableTts=enableTts,
+            attendance=home.community?.challenges?.takeIf{!home.offline&&canTrackChallenge(account)})}
     }
 }

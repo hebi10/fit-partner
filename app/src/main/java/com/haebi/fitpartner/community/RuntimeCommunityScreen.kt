@@ -141,6 +141,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
                     page.items.forEach{post->key(post.id){
                         HorizontalDivider()
                         Text((if(post.mine)"내 게시물 · " else "")+publicationDate(post.createdAt),style=MaterialTheme.typography.labelLarge)
+                        if(post.attendanceSummary)Text("출석 연동 · 사용자 입력 기반",style=MaterialTheme.typography.labelLarge)
                         if(post.caption.isNotBlank())Text(post.caption)
                         Text("응원 "+post.cheers+"개",modifier=Modifier.testTag("runtime_community_cheers_"+post.id))
                         if(post.hasImage)CommunityButton("게시물 사진 보기","runtime_community_read_"+post.id,!locked){run{
@@ -225,6 +226,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
                     page.items.forEach{post->key(post.id){
                         HorizontalDivider();Text(publicationLabel(post.state),style=MaterialTheme.typography.titleMedium)
                         Text(publicationDate(post.createdAt))
+                        if(readable()&&post.sourceReady&&post.attendanceSummary)Text("출석 연동 · 사용자 입력 기반")
                         if(readable()&&post.sourceReady&&post.caption.isNotBlank())Text(post.caption)
                         if(!post.sourceReady&&post.state!=PublicationState.WITHDRAWN)Text("동의 또는 원본 사진 상태가 변경되어 공개 내용을 볼 수 없습니다.")
                         if(post.state!=PublicationState.WITHDRAWN)
