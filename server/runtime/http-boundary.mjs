@@ -9,6 +9,7 @@ const routes=new Map([
  '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list',
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
+ '/v1/challenge/week','/v1/challenge/consent','/v1/challenge/start','/v1/challenge/event','/v1/community-media/submit-summary',
  '/v1/records/status','/v1/records/consent','/v1/records/read','/v1/records/write','/v1/records/erase',
  '/v1/community-media/report','/v1/community-media/block','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
 ]);
