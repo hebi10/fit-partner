@@ -19,7 +19,7 @@ function postView(p,viewer,cheered=false){
  const count=p.cheers??0;
  if(!postId(p.id)||!validInt(p.revision,1)||!validInt(p.createdAt,0,Number.MAX_SAFE_INTEGER)||
     !validCommunityCaption(p.caption,hasImage(p))||!validInt(count,0,1_000_000_000))fail(503,'publication_integrity_error');
- return {id:p.id,caption:p.caption,revision:p.revision,createdAt:p.createdAt,hasImage:hasImage(p),mine:p.owner===viewer,cheers:count,cheered};
+ return {id:p.id,caption:p.caption,revision:p.revision,createdAt:p.createdAt,hasImage:hasImage(p),mine:p.owner===viewer,cheers:count,cheered,...(p.attendanceDate!==undefined?{attendanceSummary:true}:{})};
 }
 /** Publication is a separate revocable grant, not a public storage URL or copy. All reads recheck photo and account. */
 export class RuntimeMediaPublication{
@@ -210,7 +210,7 @@ export class RuntimeMediaPublication{
     let sourceReady=false;
     if(p.state!=='withdrawn')try{await this.#source(tx,p,a);sourceReady=true}catch{/* withdrawal remains available */}
     items.push({id:p.id,revision:p.revision,state:p.state,createdAt:p.createdAt,
-      caption:sourceReady?p.caption:'',hasImage:sourceReady&&hasImage(p),sourceReady});
+      caption:sourceReady?p.caption:'',hasImage:sourceReady&&hasImage(p),sourceReady,...(sourceReady&&p.attendanceDate!==undefined?{attendanceSummary:true}:{})});
    }
    return {items,cursor:page.size===input.limit&&last?{at:last.createdAt,id:last.id}:null};
   });
@@ -243,7 +243,7 @@ export class RuntimeMediaPublication{
   }
   if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const current=await load();if(current.p.revision!==p.revision)fail(409,'publication_review_conflict');
-  return {id,caption:p.caption,revision:p.revision,hasImage:hasImage(p),reportReasons:current.reportReasons,
+  return {id,caption:p.caption,revision:p.revision,hasImage:hasImage(p),reportReasons:current.reportReasons,...(p.attendanceDate!==undefined?{attendanceSummary:true}:{}),
     ...(bytes?{imageBase64:bytes.toString('base64')}:{})};
  }
  async withdraw(uid,input){

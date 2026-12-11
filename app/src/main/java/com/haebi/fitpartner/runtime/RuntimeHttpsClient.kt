@@ -49,7 +49,12 @@ enum class RuntimeRoute(val method:String,val path:String) {
     RECORDS_CONSENT("POST","/v1/records/consent"),
     RECORDS_READ("POST","/v1/records/read"),
     RECORDS_WRITE("POST","/v1/records/write"),
-    RECORDS_ERASE("POST","/v1/records/erase")
+    RECORDS_ERASE("POST","/v1/records/erase"),
+    CHALLENGE_WEEK("POST","/v1/challenge/week"),
+    CHALLENGE_CONSENT("POST","/v1/challenge/consent"),
+    CHALLENGE_START("POST","/v1/challenge/start"),
+    CHALLENGE_EVENT("POST","/v1/challenge/event"),
+    COMMUNITY_SUBMIT_SUMMARY("POST","/v1/community-media/submit-summary")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
