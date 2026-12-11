@@ -14,6 +14,9 @@ import com.haebi.fitpartner.billing.RuntimeBillingGateway
 import com.haebi.fitpartner.billing.RuntimeBillingControls
 import com.haebi.fitpartner.photos.RuntimePhotoClient
 import com.haebi.fitpartner.photos.RuntimePhotoControls
+import com.haebi.fitpartner.community.RuntimeCommunityClient
+import com.haebi.fitpartner.community.RuntimeCommunityControls
+import com.haebi.fitpartner.community.RuntimeModerationControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.onboarding.Goal
@@ -22,7 +25,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null,val community:RuntimeCommunityClient?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -83,7 +86,10 @@ private fun stateText(state:String)=when(state){
                 if(client!=null&&access!=null)key(access.uid,account.profileRevision){
                     RuntimePhotoControls(account,access,client,home.nutritionClient,profile.timezone,busy,onRefresh)
                 }else Text("비공개 사진 저장 서비스는 실제 서버 설정을 확인한 뒤 이용할 수 있습니다.")
-                Text("커뮤니티 공개 게시물은 공개 동의 및 신고·차단·검토 화면 연동 후 별도로 제공합니다.")
+                val community=home.community
+                if(community!=null&&access!=null)key(access.uid,account.profileRevision){
+                    RuntimeCommunityControls(account,access,community,client,busy,onRefresh)
+                }else Text("커뮤니티는 서버 설정 및 공개 안전 검증이 완료된 뒤 이용할 수 있습니다.")
             }
             AppTab.SERVICE->{
                 Text(stateText(account.serviceState),style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("runtime_service_state"))
@@ -106,6 +112,11 @@ private fun stateText(state:String)=when(state){
                 Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
                 OutlinedButton(onClick=onLogout,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_logout")){Text("로그아웃")}
                 home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
+                val moderation=home.community
+                val access=home.recordAccess
+                if(moderation!=null&&access!=null&&"mediaPublication" in account.features)key(access.uid,account.profileRevision){
+                    RuntimeModerationControls(account,access,moderation,busy)
+                }
                 Text("전체 데이터 내보내기 및 계정 삭제 연동은 정식 서비스 활성화 전 검증이 필요합니다.")
             }
         }
