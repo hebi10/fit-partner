@@ -97,6 +97,13 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         require(n.originalSource==NutritionSource.AI_ESTIMATE&&n.estimateRange!=null&&n.correction==null)
         put(it,"meal",value.id,null,HealthSnapshot.encode(value))
     }
+    /** Photo estimates refer to the visible portion; measured grams may be unknown. */
+    suspend fun saveConfirmedPhotoEstimate(value:MealRecord):RecordVersion=operation(true){
+        require(value.foodName.none{it.isISOControl()}&&(value.amountGrams==null||value.amountGrams in 1..2000))
+        val n=requireNotNull(value.nutrition)
+        require(n.originalSource==NutritionSource.AI_ESTIMATE&&n.estimateRange!=null&&n.correction==null)
+        put(it,"meal",value.id,null,HealthSnapshot.encode(value))
+    }
     suspend fun reportSelection(period:String):RecordValue<SavedReportSelection>?=operation(true){dao->
         all(dao).singleOrNull{it.kind=="report-selection"&&it.id==period}?.let{entry->
             val value=SavedReportSelection.decode(entry.value)
