@@ -87,6 +87,20 @@ object RuntimePlanCodec {
         return RuntimeWorkoutPlan(value.text("planId"), catalogVersion, parsed)
     }
 
+    /** Same strict wire shape for encrypted local cache; not a new server authority. */
+    internal fun encodeCurrent(plan:RuntimeWorkoutPlan):JSONObject=JSONObject()
+        .put("status","ready").put("catalogVersion",plan.catalogVersion)
+        .put("plan",JSONObject().put("schemaVersion",1).put("planId",plan.planId)
+            .put("warnings",JSONArray()).put("rationale","Reviewed catalog selection with fixed conservative training limits.")
+            .put("days",JSONArray().apply{plan.days.forEach{d->
+                put(JSONObject().put("date",d.date.toString()).put("type",if(d.workout)"workout" else "rest")
+                    .put("exercises",JSONArray().apply{d.exercises.forEach{e->
+                        put(JSONObject().put("exerciseId",e.exerciseId).put("sets",e.sets)
+                            .put("repRange",JSONArray(listOf(e.minReps,e.maxReps))).put("restSec",e.restSeconds)
+                            .put("cueIds",JSONArray(e.cueIds)).put("targetRpe",e.targetRpe))
+                    }}))
+            }}))
+
     fun current(value: JSONObject): CurrentRuntimePlan = when (value.text("status")) {
         "none" -> { value.requireKeys("status"); CurrentRuntimePlan.None }
         "review_required" -> { value.requireKeys("status"); CurrentRuntimePlan.ReviewRequired }

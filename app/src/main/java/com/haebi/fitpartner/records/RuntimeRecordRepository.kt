@@ -38,7 +38,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     private fun decode(row:PrivateRecordRow):Entry{
         val j=JSONObject(cipher.decrypt(row))
-        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session","report-selection"))
+        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session","report-selection","plan-cache"))
         return Entry(row,j.getString("kind"),j.getString("id"),j.getString("value"))
     }
     private fun all(dao:PrivateRecordDao):List<Entry>{
@@ -73,6 +73,20 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         if(current==null)dao.insert(PrivateRecordRow(owner,slot,next,protected))
         else if(dao.replace(owner,slot,revision,next,protected)!=1)throw RecordConflict()
         return RecordVersion(slot,next)
+    }
+    suspend fun cachedPlan():CachedWorkoutPlan?=operation(true){dao->
+        all(dao).singleOrNull{it.kind=="plan-cache"&&it.id=="current"}?.let{CachedWorkoutPlan.decode(it.value)}
+    }
+    suspend fun cachePlan(value:CachedWorkoutPlan)=operation(true){dao->
+        val current=all(dao).singleOrNull{it.kind=="plan-cache"&&it.id=="current"}
+        if(current?.let{CachedWorkoutPlan.decode(it.value)}!=value){
+            put(dao,"plan-cache","current",current?.let{RecordVersion(it.row.slot,it.row.revision)},value.encode())
+        }
+        Unit
+    }
+    suspend fun clearCachedPlan()=operation(false){dao->
+        val current=all(dao).singleOrNull{it.kind=="plan-cache"&&it.id=="current"}
+        if(current!=null&&dao.remove(owner,current.row.slot,current.row.revision)!=1)throw RecordConflict()
     }
     suspend fun saveCheckIn(expected:RecordVersion?,value:DailyCheckIn):RecordVersion=operation(true){
         put(it,"checkin",value.date.toString(),expected,HealthSnapshot.encode(value))
@@ -123,9 +137,26 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
             check(value.state.plan.id==entry.id)
             RecordValue(RecordVersion(entry.row.slot,entry.row.revision),value)
         }
+    private fun isUnfinished(value:GuidedSessionRecord)=!value.state.terminal&&value.state.phase!=Phase.IDLE
+    suspend fun unfinishedSessions():List<RecordValue<GuidedSessionRecord>> = operation(true){dao->
+        guided(dao).filter{isUnfinished(it.value)}.sortedWith(compareByDescending<RecordValue<GuidedSessionRecord>>{it.value.date}.thenBy{it.value.state.sessionId})
+    }
+    /** End an old or no-longer-verifiable session without deleting any completed set. */
+    suspend fun finishInterrupted(expected:RecordValue<GuidedSessionRecord>,now:ClockReading):RecordValue<GuidedSessionRecord> = operation(true){dao->
+        val prior=guided(dao).singleOrNull{it.value.state.plan.id==expected.value.state.plan.id}?:throw RecordConflict()
+        if(prior.version!=expected.version||prior.value.state.revision!=expected.value.state.revision||
+            prior.value.state.sessionId!=expected.value.state.sessionId||!isUnfinished(prior.value))throw RecordConflict()
+        val transition=SessionEngine.reduce(prior.value.state,SessionAction.Abort,prior.value.state.revision,now)
+        check(transition.rejection==null&&transition.state.phase==Phase.ABORTED)
+        val value=prior.value.copy(state=transition.state)
+        RecordValue(put(dao,"session",value.state.plan.id,prior.version,GuidedSessionCodec.encode(value)),value)
+    }
     /** One durable session per verified plan/day. On reopening, an unfinished set is not credited. */
     suspend fun openGuidedSession(day:VerifiedWorkoutDay,zone:String,now:ClockReading):RecordValue<GuidedSessionRecord> = operation(true){dao->
-        val existing=guided(dao).singleOrNull{it.value.state.plan.id==day.sessionPlan.id}
+        val sessions=guided(dao)
+        val existing=sessions.singleOrNull{it.value.state.plan.id==day.sessionPlan.id}
+        if(existing==null||existing.value.state.phase==Phase.IDLE)
+            check(sessions.none{isUnfinished(it.value)&&it.value.state.plan.id!=day.sessionPlan.id}){"Finish or resume the existing session first"}
         if(existing!=null){
             check(existing.value.state.plan==day.sessionPlan&&existing.value.date==day.date&&existing.value.zone==zone)
             val prior=existing.value.state
@@ -142,7 +173,9 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         }
     }
     suspend fun dispatchGuidedSession(day:VerifiedWorkoutDay,expected:RecordValue<GuidedSessionRecord>,action:SessionAction,now:ClockReading):GuidedTransition = operation(true){dao->
-        val current=guided(dao).singleOrNull{it.value.state.plan.id==day.sessionPlan.id}?:throw RecordConflict()
+        val sessions=guided(dao)
+        val current=sessions.singleOrNull{it.value.state.plan.id==day.sessionPlan.id}?:throw RecordConflict()
+        if(action is SessionAction.Start)check(sessions.none{it.value.state.plan.id!=day.sessionPlan.id&&isUnfinished(it.value)}){"Another session is unfinished"}
         if(current.version!=expected.version||current.value.state.revision!=expected.value.state.revision||
             current.value.state.sessionId!=expected.value.state.sessionId)throw RecordConflict()
         check(current.value.state.plan==day.sessionPlan&&current.value.date==day.date)
