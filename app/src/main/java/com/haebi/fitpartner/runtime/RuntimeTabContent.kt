@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.haebi.fitpartner.navigation.AppTab
+import com.haebi.fitpartner.billing.RuntimeBillingGateway
+import com.haebi.fitpartner.billing.RuntimeBillingControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.onboarding.Goal
@@ -18,7 +20,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -83,7 +85,11 @@ private fun stateText(state:String)=when(state){
                     Text("서버 확인 유효기간: "+formatted+" (한국 시간)")
                 }
                 Text("7일 체험은 첫 맞춤 계획 저장 성공 이후 시작하며 자동 결제되지 않습니다.")
-                Text("월 9,900원은 기획 가격입니다. 실제 Google Play 상품·구매 연동은 아직 제공되지 않습니다.")
+                val billing=home.billing
+                val access=home.recordAccess
+                if(billing!=null&&access!=null)key(access.uid,account.profileRevision){
+                    RuntimeBillingControls(account,access,billing,busy,onRefresh)
+                }else Text("월 9,900원은 기획 가격입니다. 실제 Google Play 상품과 결제 설정을 확인한 후 구매할 수 있습니다.")
             }
             AppTab.SETTINGS->{
                 Text("내 계정",style=MaterialTheme.typography.titleLarge)

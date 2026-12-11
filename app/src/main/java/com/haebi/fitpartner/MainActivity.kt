@@ -13,6 +13,7 @@ import com.haebi.fitpartner.onboarding.OnboardingScreen
 import com.haebi.fitpartner.onboarding.OnboardingViewModel
 import com.haebi.fitpartner.onboarding.PlatformAuth
 import com.haebi.fitpartner.runtime.PlatformRuntime
+import com.haebi.fitpartner.billing.PlatformBilling
 import com.haebi.fitpartner.runtime.RuntimeHome
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haebi.fitpartner.ui.FitPartnerApp
@@ -35,9 +36,10 @@ class MainActivity : ComponentActivity() {
                 val state by model.state.collectAsStateWithLifecycle()
                 val planClient=remember(gateway){PlatformRuntime.plans(gateway)}
                 val nutritionClient=remember(gateway){PlatformRuntime.nutrition(gateway)}
+                val billing=remember(gateway){PlatformBilling.create(applicationContext,gateway)}
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient,nutritionClient),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient,nutritionClient,billing),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

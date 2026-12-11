@@ -5,6 +5,12 @@ import {eligibleForAcknowledgement} from './play-acknowledgement.mjs';
 
 const isDigest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const validToken=v=>typeof v==='string'&&v.length>=16&&v.length<=4096&&/^[A-Za-z0-9._~:+/-]+$/.test(v);
+// Only an explicitly terminal, previously server-verified token can be replaced without a link.
+function terminalPrevious(account,owner){
+ const p=account?.paid;
+ return account?.billingInvalidated!==true&&p?.accountDigest===owner&&p.testPurchase===false&&
+  (p.revoked===true||['SUBSCRIPTION_STATE_EXPIRED','SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED'].includes(p.subscriptionState));
+}
 const fields=['packageName','productId','basePlanId','accountDigest','tokenDigest','linkedTokenDigest','verifiedAt','startAt','expiresAt','subscriptionState','acknowledgementState','revoked','testPurchase'];
 /** Runtime per-token binding, authoritative account projection, no raw token storage.
  * Reader must perform Google API verification and trusted revocation reconciliation.
@@ -49,7 +55,7 @@ export class RuntimeBillingSync{
       if(!account||account.active!==true||account.ownerKey!==owner||!token||token.owner!==owner||token.replaced===true||
          token.fingerprint!==digest(snapshot)||!eligibleForAcknowledgement(snapshot,config,now))return false;
       const current=account.paid?.tokenDigest;
-      if(current!==snapshot.tokenDigest&&current!==snapshot.linkedTokenDigest)return false;
+      if(current!==snapshot.tokenDigest&&current!==snapshot.linkedTokenDigest&&!terminalPrevious(account,owner))return false;
       if(account.billingInvalidated===true&&snapshot.verifiedAt<=account.billingInvalidatedAt)return false;
       // Bound concurrent attempts. After uncertainty the caller must query Play again before a later attempt.
       if(validInt(token.ackAttemptAt,0,Number.MAX_SAFE_INTEGER)&&now-token.ackAttemptAt<120000)return false;
@@ -81,7 +87,12 @@ export class RuntimeBillingSync{
         if(!linked||linked.owner!==owner||current!==snapshot.linkedTokenDigest&&current!==snapshot.tokenDigest)fail(409,'linked_purchase_conflict');
         if(linked.replaced===true&&current!==snapshot.tokenDigest)fail(409,'linked_purchase_conflict');
       }
-      if(current&&current!==snapshot.tokenDigest&&snapshot.linkedTokenDigest!==current)fail(409,'replacement_verification_required');
+      if(current&&current!==snapshot.tokenDigest&&snapshot.linkedTokenDigest!==current){
+        if(snapshot.linkedTokenDigest!==undefined||!terminalPrevious(account,owner))fail(409,'replacement_verification_required');
+        linkedRef=this.#binding(current);
+        const previous=await tx.get(linkedRef);linked=previous.exists?previous.data():null;
+        if(!linked||linked.owner!==owner||linked.replaced===true)fail(409,'linked_purchase_conflict');
+      }
       if(token&&token.verifiedAt===snapshot.verifiedAt&&current===snapshot.tokenDigest&&account.billingInvalidated!==true&&digest(account.paid)===fingerprint)
         return {state:decision.state,verifiedUntil:decision.expiresAt??null,replay:true};
       const switchCurrent=!current||current===snapshot.tokenDigest||decision.aiAllowed;
