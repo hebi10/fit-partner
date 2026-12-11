@@ -80,7 +80,7 @@ class RuntimePhotoClient(private val transport:RuntimeTransport){
             .put("photoId",expected.id).put("expectedRevision",expected.revision)
             .put("expectedMemoRevision",expected.memoRevision).put("memo",memo)))
         require(samePhotoImage(next,expected)&&next.memo==memo&&next.memoRevision==expected.memoRevision+
-            if(memo==expected.memo)0L else 1L)
+            (if(memo==expected.memo)0L else 1L))
         return next
     }
     /** Fresh authenticated read; the caller owns and must clear the returned bytes. */

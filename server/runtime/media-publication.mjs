@@ -289,12 +289,15 @@ export class RuntimeMediaPublication{
    if(p.owner===viewer)fail(400,'self_block');
    const account=row(await tx.get(accountRef(this.#db,viewer)));checkCommunity(account,viewer);
    const ref=this.#block(viewer,p.owner),prior=blockRecord(row(await tx.get(ref)),ref.id,viewer);
-   if(prior?.active)return {blocked:true,...(input.includeBlock?{block:blockView(prior,ref.id)}:{})};
+   if(prior?.active){
+    if(prior.sourcePostId!==input.postId)fail(404,'publication_not_found');
+    return {blocked:true,...(input.includeBlock?{block:blockView(prior,ref.id)}:{})};
+   }
    const {p:visible}=await this.#visible(tx,viewer,input.postId);
    if(visible.owner!==p.owner)fail(409,'publication_conflict');
    const revision=(prior?.revision??0)+1,now=this.#clock();
    if(!validInt(revision,1)||!validInt(now,0,Number.MAX_SAFE_INTEGER))fail(503,'block_integrity_error');
-   const next={owner:viewer,blocked:p.owner,at:now,active:true,revision};
+   const next={owner:viewer,blocked:p.owner,at:now,active:true,revision,sourcePostId:input.postId};
    tx.set(ref,next);
    return {blocked:true,...(input.includeBlock?{block:blockView(next,ref.id)}:{})};
   });
@@ -327,7 +330,7 @@ export class RuntimeMediaPublication{
    if(!b.active||b.revision!==input.expectedRevision)fail(409,'block_revision_conflict');
    const revision=b.revision+1;
    if(!validInt(revision,1))fail(503,'block_integrity_error');
-   tx.set(ref,{...b,active:false,revision});
+   tx.set(ref,{owner:b.owner,blocked:b.blocked,at:b.at,active:false,revision});
    return {id:ref.id,revision,active:false};
   });
  }
