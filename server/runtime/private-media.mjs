@@ -100,18 +100,21 @@ export class RuntimePrivateMedia{
  }
  async list(uid){
   const owner=ownerKey(uid);
-  const account=rowData(await accountRef(this.#db,owner).get());
-  if(!account||account.ownerKey!==owner)fail(404,'account_not_found');
-  // Include hidden staging/deletion state so the owner can inspect and retry a deletion.
-  const results=await this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101).get();
-  if(results.size>100)fail(503,'photo_capacity_integrity_error');
-  let mayRead=false;
-  try{assertPhotoAccount(account,owner,{read:true});mayRead=true}catch{/* deletion metadata remains available */}
-  return results.docs.map(d=>{
+  return this.#db.runTransaction(async tx=>{
+   const account=rowData(await tx.get(accountRef(this.#db,owner)));
+   if(!account||account.ownerKey!==owner)fail(404,'account_not_found');
+   // Deletion metadata remains available, but private memo requires current photo consent.
+   const query=this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101);
+   const results=await tx.get(query);
+   if(results.size>100)fail(503,'photo_capacity_integrity_error');
+   let mayRead=false;
+   try{assertPhotoAccount(account,owner,{read:true});mayRead=true}catch{/* deletion metadata remains available */}
+   return results.docs.map(d=>{
     const photo=publicPhoto(d.data());
     if(!mayRead)delete photo.memo;
     return photo;
-  }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+   }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  });
  }
  async remove(uid,id,expectedRevision){
   if(!validInt(expectedRevision,1))fail(400,'invalid_photo_revision');

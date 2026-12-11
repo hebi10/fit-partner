@@ -26,6 +26,13 @@ class RuntimeNutritionRepositoryTest{
         val meal=MealRecord.create(date,"Asia/Seoul",MealType.LUNCH,"합성 식단",150).copy(nutrition=entry)
         try{
             assertFalse(runCatching{r.saveMeal(null,meal)}.isSuccess)
+            // Photo-based estimates may have no measured portion; preserve the estimate range and no fabricated grams.
+            val photoMeal=MealRecord.create(date,"Asia/Seoul",MealType.LUNCH,"합성 사진 식단",null).copy(nutrition=entry)
+            val photoVersion=r.saveConfirmedPhotoEstimate(photoMeal)
+            assertFalse(runCatching{r.saveConfirmedPhotoEstimate(photoMeal)}.isSuccess)
+            assertNull(r.overview(date,ReportPeriod.WEEKLY,date).day.meals.single().value.amountGrams)
+            assertEquals(entry,r.overview(date,ReportPeriod.WEEKLY,date).day.meals.single().value.nutrition)
+            r.remove("meal",photoMeal.id,photoVersion)
             val v=r.saveConfirmedEstimate(meal)
             assertFalse(runCatching{r.saveConfirmedEstimate(meal)}.isSuccess)
             val loaded=r.overview(date,ReportPeriod.WEEKLY,date)
