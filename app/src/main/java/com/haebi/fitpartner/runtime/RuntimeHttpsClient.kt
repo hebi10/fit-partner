@@ -19,7 +19,9 @@ enum class RuntimeRoute(val method:String,val path:String) {
     PLAN_CURRENT("GET","/v1/plans/current"),
     PLAN_GENERATE("POST","/v1/ai/plan"),
     MEAL_TEXT("POST","/v1/ai/meal-text"),
-    LOCAL_REPORT("POST","/v1/ai/local-report")
+    LOCAL_REPORT("POST","/v1/ai/local-report"),
+    BILLING_CONFIG("GET","/v1/billing/config"),
+    BILLING_REFRESH("POST","/v1/billing/refresh")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")

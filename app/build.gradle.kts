@@ -19,6 +19,14 @@ require((fpBillingProductId.isEmpty() && fpBillingBasePlanId.isEmpty()) ||
 // Production client configuration is intentionally empty in ordinary CI builds.
 val fpRuntimeEnabled = providers.gradleProperty("fpRuntimeEnabled").orElse("false").get()
 require(fpRuntimeEnabled in setOf("true", "false"))
+// Candidate compiled for verification, never enabled by ordinary CI or release builds.
+val fpPlayBillingEnabled = providers.gradleProperty("fpPlayBillingEnabled").orElse("false").get()
+require(fpPlayBillingEnabled in setOf("true", "false"))
+if (fpPlayBillingEnabled == "true") {
+    require(fpRuntimeEnabled == "true" && fpBillingProductId.isNotBlank() && fpBillingBasePlanId.isNotBlank()) {
+        "Reviewed runtime and Play configuration required"
+    }
+}
 val runtimeKeys = mapOf(
     "FP_FIREBASE_PROJECT_ID" to "fpFirebaseProjectId",
     "FP_FIREBASE_APPLICATION_ID" to "fpFirebaseApplicationId",
@@ -80,6 +88,9 @@ android {
         release {
             isMinifyEnabled = false
             buildConfigField("boolean", "FP_RUNTIME_ENABLED", fpRuntimeEnabled)
+            buildConfigField("boolean", "FP_PLAY_BILLING_ENABLED", fpPlayBillingEnabled)
+            buildConfigField("String", "FP_BILLING_PRODUCT_ID", "\"$fpBillingProductId\"")
+            buildConfigField("String", "FP_BILLING_BASE_PLAN_ID", "\"$fpBillingBasePlanId\"")
             runtimeValues.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
         }
     }
@@ -116,6 +127,7 @@ dependencies {
     releaseImplementation(libs.firebase.auth.debug)
     releaseImplementation(libs.firebase.appcheck.playintegrity)
     debugImplementation(libs.play.billing)
+    releaseImplementation(libs.play.billing)
 }
 
 // No release signing, upload, network integrations or production credentials in FP-03.
