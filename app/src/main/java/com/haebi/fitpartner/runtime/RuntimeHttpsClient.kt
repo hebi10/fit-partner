@@ -3,6 +3,7 @@ package com.haebi.fitpartner.runtime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
@@ -21,7 +22,13 @@ enum class RuntimeRoute(val method:String,val path:String) {
     MEAL_TEXT("POST","/v1/ai/meal-text"),
     LOCAL_REPORT("POST","/v1/ai/local-report"),
     BILLING_CONFIG("GET","/v1/billing/config"),
-    BILLING_REFRESH("POST","/v1/billing/refresh")
+    BILLING_REFRESH("POST","/v1/billing/refresh"),
+    MEDIA_CONSENT("POST","/v1/media/consent"),
+    MEDIA_UPLOAD("POST","/v1/media/upload"),
+    MEDIA_LIST("POST","/v1/media/list"),
+    MEDIA_READ("POST","/v1/media/read"),
+    MEDIA_REMOVE("POST","/v1/media/remove"),
+    MEAL_PHOTO("POST","/v1/ai/meal-photo")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
@@ -29,6 +36,8 @@ class RuntimeRequestException(val status:Int):Exception("Server request unavaila
 interface RuntimeTransport {
     suspend fun call(uid:String,route:RuntimeRoute,body:JSONObject?=null):JSONObject
 }
+
+private const val MEDIA_JSON_LIMIT=((8*1024*1024+2)/3)*4+8192
 
 /** Configured origin is build-time only, never from a user-provided URL or remote response. */
 object RuntimeEndpoint {
@@ -67,11 +76,13 @@ class RuntimeHttpsClient(
                 connection.setRequestProperty("X-Firebase-AppCheck",token.appCheckToken)
                 if(body!=null){
                     val bytes=body.toString().toByteArray(Charsets.UTF_8)
-                    require(bytes.size<=64*1024)
+                    // Larger JSON is restricted to the authenticated, bounded image upload route.
+                    val limit=if(route==RuntimeRoute.MEDIA_UPLOAD)MEDIA_JSON_LIMIT else 64*1024
+                    require(bytes.size<=limit)
                     connection.doOutput=true
                     connection.setRequestProperty("Content-Type","application/json; charset=utf-8")
                     connection.setFixedLengthStreamingMode(bytes.size)
-                    connection.outputStream.use{it.write(bytes)}
+                    try{connection.outputStream.use{it.write(bytes)}}finally{bytes.fill(0)}
                 }
                 val status=connection.responseCode
                 if(status!=200)throw RuntimeRequestException(status)
@@ -81,11 +92,13 @@ class RuntimeHttpsClient(
                     val buffer=ByteArray(8192)
                     while(true){
                         val count=input.read(buffer);if(count<0)break
-                        check(count>0 && output.size()+count<=512*1024)
+                        val limit=if(route==RuntimeRoute.MEDIA_READ)MEDIA_JSON_LIMIT else 512*1024
+                        check(count>0 && output.size()+count<=limit)
                         output.write(buffer,0,count)
                     }
                 }
-                JSONObject(output.toString(Charsets.UTF_8.name()))
+                val raw=output.toString(Charsets.UTF_8.name())
+                if(route==RuntimeRoute.MEDIA_LIST)JSONObject().put("photos",JSONArray(raw))else JSONObject(raw)
             }finally{connection.disconnect()}
         }
         if(currentUid()!=uid)throw RuntimeRequestException(401)

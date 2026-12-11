@@ -43,8 +43,17 @@ class RuntimeNutritionClient(private val transport:RuntimeTransport){
         val food=requireNotNull(normalizedFood(name));require(grams in 1..2000&&key.matches(Regex("[A-Za-z0-9_-]{12,80}")))
         val value=transport.call(uid,RuntimeRoute.MEAL_TEXT,JSONObject().put("foodName",food).put("amountGrams",grams)
             .put("requestKey",key).put("foodOnlyConfirmed",true))
+        return decodeMealEstimate(value)
+    }
+    internal suspend fun mealPhoto(uid:String,photoId:String,revision:Long,key:String):MealEstimateResult{
+        require(photoId.matches(Regex("[a-f0-9]{64}"))&&revision in 1..1_000_000_000_000L&&key.matches(Regex("[A-Za-z0-9_-]{12,80}")))
+        return decodeMealEstimate(transport.call(uid,RuntimeRoute.MEAL_PHOTO,JSONObject().put("photoId",photoId)
+            .put("photoRevision",revision).put("requestKey",key).put("aiConsentVersion","v1").put("foodOnlyConfirmed",true)))
+    }
+    private fun decodeMealEstimate(value:JSONObject):MealEstimateResult{
         val status=value.status()
         if(status!="settled"){value.keysAre("status","replay");return MealEstimateResult(status)}
+        if(!value.has("estimate")){value.keysAre("status","replay");require(value.opt("replay")==true);return MealEstimateResult(status)}
         value.keysAre("status","replay","estimate")
         if(value.isNull("estimate"))return MealEstimateResult(status)
         val e=value.getJSONObject("estimate")

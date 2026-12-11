@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.haebi.fitpartner.navigation.AppTab
 import com.haebi.fitpartner.billing.RuntimeBillingGateway
 import com.haebi.fitpartner.billing.RuntimeBillingControls
+import com.haebi.fitpartner.photos.RuntimePhotoClient
+import com.haebi.fitpartner.photos.RuntimePhotoControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.onboarding.Goal
@@ -20,7 +22,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -76,7 +78,12 @@ private fun stateText(state:String)=when(state){
             }
             AppTab.COMMUNITY->{
                 Text("비공개 사진·커뮤니티",style=MaterialTheme.typography.titleLarge)
-                Text("사진 업로드 및 공개 게시물은 실제 운영 저장소와 사용자 화면의 검증 이후 제공합니다. 현재 공개 또는 저장 요청은 전송되지 않습니다.")
+                val client=home.photos
+                val access=home.recordAccess
+                if(client!=null&&access!=null)key(access.uid,account.profileRevision){
+                    RuntimePhotoControls(account,access,client,home.nutritionClient,profile.timezone,busy,onRefresh)
+                }else Text("비공개 사진 저장 서비스는 실제 서버 설정을 확인한 뒤 이용할 수 있습니다.")
+                Text("커뮤니티 공개 게시물은 공개 동의 및 신고·차단·검토 화면 연동 후 별도로 제공합니다.")
             }
             AppTab.SERVICE->{
                 Text(stateText(account.serviceState),style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("runtime_service_state"))

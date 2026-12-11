@@ -45,11 +45,14 @@ test('private media lifecycle, moderated publication, consent epoch and shared m
  await media.consent(a,{version:'v1',accepted:true,expectedRevision:1});
  await community.consent(a,{version:'v1',accepted:true,expectedRevision:2});
  await community.consent(b,{version:'v1',accepted:true,expectedRevision:1});
- const req=upload('fixture-image-001'),photo=await media.upload(a,req);assert.equal(photo.state,'ready');assert.equal(putCalls,1);
+ const req={...upload('fixture-image-001'),memo:'합성 메모'},photo=await media.upload(a,req);assert.equal(photo.state,'ready');assert.equal(putCalls,1);
  assert.equal((await media.upload(a,req)).replay,true);assert.equal(putCalls,1);
+ await reject(media.upload(a,{...req,memo:'다른 합성 메모'}),'photo_request_conflict');
+ await reject(media.upload(a,{...req,requestKey:'fixture-invalid-memo',memo:'a'.repeat(201)}),'invalid_photo_memo');
+ assert.equal(photo.memo,req.memo);
  await reject(media.read(b,photo.id),'photo_consent_required');
  await reject(media.remove(b,photo.id,photo.revision),'photo_not_found');
- assert.equal((await media.list(a))[0].id,photo.id);assert.equal((await media.read(a,photo.id)).imageBase64,image().toString('base64'));
+ assert.equal((await media.list(a))[0].id,photo.id);assert.equal((await media.list(a))[0].memo,req.memo);assert.equal((await media.read(a,photo.id)).memo,req.memo);assert.equal((await media.list(b)).length,0);assert.equal((await media.read(a,photo.id)).imageBase64,image().toString('base64'));
  const submit={requestKey:'fixture-post-001',photoId:photo.id,photoRevision:photo.revision,caption:'synthetic',publicConsent:true};
  const post=await community.submit(a,submit);
  await reject(community.read(b,post.id),'publication_not_found');
@@ -62,6 +65,8 @@ test('private media lifecycle, moderated publication, consent epoch and shared m
  await community.report(b,{postId:post.id,reason:'privacy'});await reject(community.read(b,post.id),'publication_not_found');
  await community.review(m,{postId:post.id,expectedRevision:3,decision:'approve'});
  await media.consent(a,{version:'v1',accepted:false,expectedRevision:3});await reject(community.read(b,post.id),'publication_not_found');
+ assert.equal(Object.hasOwn((await media.list(a))[0],'memo'),false);
+ await reject(media.read(a,photo.id),'photo_consent_required');
  await media.consent(a,{version:'v1',accepted:true,expectedRevision:4});await reject(community.read(b,post.id),'publication_not_found');
  const post2=await community.submit(a,{...submit,requestKey:'fixture-post-002'});
  await community.review(m,{postId:post2.id,expectedRevision:1,decision:'approve'});

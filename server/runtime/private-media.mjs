@@ -20,7 +20,7 @@ export function assertReadyPhoto(row,owner,id){
     !photoId(row.sha256)||!validGeneration(row.generation)||!allowedPurpose.has(row.purpose)||
     row.objectName!==objectName(owner,id)||!validInt(row.bytes,1,MAX_IMAGE_BYTES))fail(404,'photo_not_found');
 }
-function publicPhoto(row){return {id:row.id,purpose:row.purpose,revision:row.revision,date:row.date,width:row.width,height:row.height,state:row.state};}
+function publicPhoto(row){return {id:row.id,purpose:row.purpose,revision:row.revision,date:row.date,width:row.width,height:row.height,state:row.state,...(typeof row.memo==='string'?{memo:row.memo}:{})};}
 function localDate(v){
  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))fail(400,'invalid_photo_date');
  const n=Date.parse(v+'T00:00:00Z');if(!Number.isFinite(n)||new Date(n).toISOString().slice(0,10)!==v)fail(400,'invalid_photo_date');
@@ -46,9 +46,13 @@ export class RuntimePrivateMedia{
   });
  }
  async upload(uid,input){
-  if(!exact(input,['requestKey','purpose','date','imageBase64','storageConsent'])||!requestKey(input.requestKey)||!allowedPurpose.has(input.purpose)||input.storageConsent!==true)fail(400,'invalid_photo_request');
+  if((!exact(input,['requestKey','purpose','date','imageBase64','storageConsent'])&&!exact(input,['requestKey','purpose','date','imageBase64','storageConsent','memo']))||!requestKey(input.requestKey)||!allowedPurpose.has(input.purpose)||input.storageConsent!==true)fail(400,'invalid_photo_request');
   const owner=ownerKey(uid),id=digest(['photo',owner,input.requestKey]),ref=photoRef(this.#db,id),aRef=accountRef(this.#db,owner),quotaRef=this.#db.doc('runtimePhotoQuota/'+owner);
-  const date=localDate(input.date),image=decodePhotoInput(input.imageBase64),fingerprint=digest([image.sha256,input.purpose,date]);
+  const date=localDate(input.date),image=decodePhotoInput(input.imageBase64);
+  const memo=input.memo;
+  if(memo!==undefined&&(typeof memo!=='string'||memo.length>200||/[\u0000-\u001f\u007f-\u009f]/.test(memo)))fail(400,'invalid_photo_memo');
+  // Preserve the old request fingerprint for clients that did not send a memo.
+  const fingerprint=digest(memo===undefined?[image.sha256,input.purpose,date]:[image.sha256,input.purpose,date,memo]);
   const reservation=await this.#db.runTransaction(async tx=>{
    const [a,p,q]=await Promise.all([tx.get(aRef),tx.get(ref),tx.get(quotaRef)]);const account=rowData(a),old=rowData(p),quota=rowData(q)??{count:0,bytes:0};
    assertPhotoAccount(account,owner,{read:true});
@@ -59,7 +63,7 @@ export class RuntimePrivateMedia{
    }
    if(!validInt(quota.count,0,maxPhotos)||!validInt(quota.bytes,0,maxBytes)||quota.count>=maxPhotos||quota.bytes+image.bytes.length>maxBytes)fail(429,'photo_capacity_limit');
    const row={id,owner,revision:1,state:'staging',purpose:input.purpose,date,bytes:image.bytes.length,width:image.width,height:image.height,sha256:image.sha256,
-    objectName:objectName(owner,id),accountRevision:account.revision,fingerprint,createdAt:this.#clock()};
+    objectName:objectName(owner,id),accountRevision:account.revision,fingerprint,createdAt:this.#clock(),...(memo===undefined?{}:{memo})};
    tx.set(ref,row);tx.set(quotaRef,{count:quota.count+1,bytes:quota.bytes+row.bytes});
    return {replay:false,row};
   });
@@ -96,12 +100,21 @@ export class RuntimePrivateMedia{
  }
  async list(uid){
   const owner=ownerKey(uid);
-  const account=rowData(await accountRef(this.#db,owner).get());
-  if(!account||account.ownerKey!==owner)fail(404,'account_not_found');
-  // Include hidden staging/deletion state so the owner can inspect and retry a deletion.
-  const results=await this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101).get();
-  if(results.size>100)fail(503,'photo_capacity_integrity_error');
-  return results.docs.map(d=>publicPhoto(d.data())).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  return this.#db.runTransaction(async tx=>{
+   const account=rowData(await tx.get(accountRef(this.#db,owner)));
+   if(!account||account.ownerKey!==owner)fail(404,'account_not_found');
+   // Deletion metadata remains available, but private memo requires current photo consent.
+   const query=this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101);
+   const results=await tx.get(query);
+   if(results.size>100)fail(503,'photo_capacity_integrity_error');
+   let mayRead=false;
+   try{assertPhotoAccount(account,owner,{read:true});mayRead=true}catch{/* deletion metadata remains available */}
+   return results.docs.map(d=>{
+    const photo=publicPhoto(d.data());
+    if(!mayRead)delete photo.memo;
+    return photo;
+   }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  });
  }
  async remove(uid,id,expectedRevision){
   if(!validInt(expectedRevision,1))fail(400,'invalid_photo_revision');
