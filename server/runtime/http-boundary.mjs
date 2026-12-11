@@ -8,7 +8,7 @@ const routes=new Map([
  '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list',
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
- '/v1/community-media/report','/v1/community-media/block'].map(p=>[p,new Set(['POST'])])
+ '/v1/community-media/report','/v1/community-media/block','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
 ]);
 const MAX_JSON=64*1024,MAX_UPLOAD=Math.ceil(MAX_IMAGE_BYTES/3)*4+8192,MAX_RESPONSE=MAX_UPLOAD;
 const fail=(status,code)=>{throw new PolicyError(status,code)};

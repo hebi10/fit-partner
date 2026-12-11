@@ -8,6 +8,18 @@ function checkCommunity(a,owner){
  if(!a||a.ownerKey!==owner||a.active!==true||a.adultConfirmed!==true||a.termsAccepted!==true||a.privacyAccepted!==true||a.consentVersion!=='v1'||a.communityConsent!==true)fail(403,'community_consent_required');
 }
 const blocks=(a,b)=>digest([a,b]);
+const states=['pending_review','published','reported','hidden','withdrawn'];
+const hasImage=p=>p.kind!=='text';
+export function validCommunityCaption(value,withImage){
+ return typeof value==='string'&&value.length<=300&&(withImage||value.trim().length>0)&&
+  !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
+}
+function postView(p,viewer,cheered=false){
+ const count=p.cheers??0;
+ if(!postId(p.id)||!validInt(p.revision,1)||!validInt(p.createdAt,0,Number.MAX_SAFE_INTEGER)||
+    !validCommunityCaption(p.caption,hasImage(p))||!validInt(count,0,1_000_000_000))fail(503,'publication_integrity_error');
+ return {id:p.id,caption:p.caption,revision:p.revision,createdAt:p.createdAt,hasImage:hasImage(p),mine:p.owner===viewer,cheers:count,cheered};
+}
 /** Publication is a separate revocable grant, not a public storage URL or copy. All reads recheck photo and account. */
 export class RuntimeMediaPublication{
  #db;#objects;#clock;#moderator;
@@ -17,6 +29,26 @@ export class RuntimeMediaPublication{
  }
  #post(id){if(!postId(id))fail(400,'invalid_post_id');return this.#db.doc('runtimePublications/'+id)}
  #block(a,b){return this.#db.doc('runtimeCommunityBlocks/'+blocks(a,b))}
+ #reaction(post,owner){return this.#db.doc('runtimeCommunityReactions/'+digest([post,owner]))}
+ async #isModerator(uid){
+  if(await this.#moderator(uid)!==true)return false;
+  const owner=ownerKey(uid),a=row(await accountRef(this.#db,owner).get());
+  return !!a&&a.ownerKey===owner&&a.active===true&&a.adultConfirmed===true&&a.termsAccepted===true&&a.privacyAccepted===true&&a.consentVersion==='v1';
+ }
+ async role(uid){return {moderator:await this.#isModerator(uid)}}
+ async #source(tx,p,account){
+  checkCommunity(account,p.owner);
+  if((account.communityEpoch??0)!==p.communityEpoch)fail(404,'publication_not_found');
+  if(!hasImage(p)){
+   if(p.photoId!==null)fail(503,'publication_integrity_error');
+   return null;
+  }
+  assertPhotoAccount(account,p.owner,{read:true});
+  const image=row(await tx.get(photoRef(this.#db,p.photoId)));
+  assertReadyPhoto(image,p.owner,p.photoId);
+  if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.photoEpoch??0)!==p.photoEpoch)fail(404,'publication_not_found');
+  return image;
+ }
  async consent(uid,input){
   if(!exact(input,['version','accepted','expectedRevision'])||input.version!=='v1'||typeof input.accepted!=='boolean'||!validInt(input.expectedRevision,1))fail(400,'invalid_community_consent');
   const owner=ownerKey(uid),ref=accountRef(this.#db,owner);
@@ -32,30 +64,41 @@ export class RuntimeMediaPublication{
   });
  }
  async submit(uid,input){
-  if(!exact(input,['requestKey','photoId','photoRevision','caption','publicConsent'])||!requestKey(input.requestKey)||!photoId(input.photoId)||
-    !validInt(input.photoRevision,1)||input.publicConsent!==true||typeof input.caption!=='string'||input.caption.length>300||/[\u0000-\u001f\u007f]/.test(input.caption))fail(400,'invalid_publication');
-  const owner=ownerKey(uid),id=digest(['publication',owner,input.requestKey]),ref=this.#post(id),aRef=accountRef(this.#db,owner),pRef=photoRef(this.#db,input.photoId);
+  if(!exact(input,['requestKey','photoId','photoRevision','caption','publicConsent'])||!requestKey(input.requestKey)||
+    input.publicConsent!==true)fail(400,'invalid_publication');
+  const withImage=photoId(input.photoId)&&validInt(input.photoRevision,1);
+  if(!withImage&&(input.photoId!==null||input.photoRevision!==null))fail(400,'invalid_publication');
+  if(!validCommunityCaption(input.caption,withImage))fail(400,'invalid_publication');
+  const owner=ownerKey(uid),id=digest(['publication',owner,input.requestKey]),ref=this.#post(id),aRef=accountRef(this.#db,owner);
   const fingerprint=digest([input.photoId,input.photoRevision,input.caption]);
   return this.#db.runTransaction(async tx=>{
-   const [a,p,s]=await Promise.all([tx.get(aRef),tx.get(pRef),tx.get(ref)]);const account=row(a),photo=row(p),old=row(s);
-   checkCommunity(account,owner);assertPhotoAccount(account,owner,{read:true});assertReadyPhoto(photo,owner,input.photoId);
-   if(photo.revision!==input.photoRevision||photo.purpose!=='progress')fail(409,'photo_not_publishable');
+   const [a,s]=await Promise.all([tx.get(aRef),tx.get(ref)]),account=row(a),old=row(s);
+   checkCommunity(account,owner);
+   let photo=null;
+   if(withImage){
+    assertPhotoAccount(account,owner,{read:true});photo=row(await tx.get(photoRef(this.#db,input.photoId)));
+    assertReadyPhoto(photo,owner,input.photoId);
+    if(photo.revision!==input.photoRevision||photo.purpose!=='progress')fail(409,'photo_not_publishable');
+   }
    if(old){if(old.owner!==owner||old.fingerprint!==fingerprint)fail(409,'publication_conflict');return {id,state:old.state,revision:old.revision,replay:true}}
-   const post={id,owner,photoId:photo.id,photoRevision:photo.revision,photoGeneration:photo.generation,communityEpoch:account.communityEpoch??0,photoEpoch:account.photoEpoch??0,
-     caption:input.caption,fingerprint,state:'pending_review',revision:1,createdAt:this.#clock()};
-   tx.set(ref,post);return {id,state:post.state,revision:1};
+   const now=this.#clock(),day=new Date(now).toISOString().slice(0,10),quotaRef=this.#db.doc('runtimeCommunityPostDays/'+digest([owner,day]));
+   const quota=row(await tx.get(quotaRef))??{count:0};
+   if(!validInt(quota.count,0,5)||quota.count>=5)fail(429,'community_post_limit');
+   const post={id,owner,kind:withImage?'photo':'text',photoId:photo?.id??null,photoRevision:photo?.revision??null,photoGeneration:photo?.generation??null,
+     communityEpoch:account.communityEpoch??0,photoEpoch:account.photoEpoch??0,
+     caption:input.caption,fingerprint,state:'pending_review',revision:1,createdAt:now,cheers:0};
+   tx.set(quotaRef,{count:quota.count+1});tx.set(ref,post);return {id,state:post.state,revision:1};
   });
  }
  async review(uid,input){
   if(!exact(input,['postId','expectedRevision','decision'])||!validInt(input.expectedRevision,1)||!['approve','hide'].includes(input.decision))fail(400,'invalid_review');
-  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const ref=this.#post(input.postId),moderator=ownerKey(uid);
   return this.#db.runTransaction(async tx=>{
    const p=row(await tx.get(ref));if(!p||p.owner===moderator||p.revision!==input.expectedRevision||!['pending_review','reported'].includes(p.state))fail(409,'publication_review_conflict');
-   const [a,photo]=await Promise.all([tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId))]);const account=row(a),image=row(photo);
    if(input.decision==='approve'){
-    checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);
-    if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(409,'photo_changed');
+    const account=row(await tx.get(accountRef(this.#db,p.owner)));
+    await this.#source(tx,p,account);
    }
    const revision=p.revision+1,state=input.decision==='approve'?'published':'hidden';
    tx.set(ref,{...p,state,revision,reviewedAt:this.#clock()});
@@ -65,21 +108,39 @@ export class RuntimeMediaPublication{
  }
  async #visible(tx,viewer,id){
   const p=row(await tx.get(this.#post(id)));if(!p||p.state!=='published')fail(404,'publication_not_found');
-  const [v,a,i,b1,b2]=await Promise.all([tx.get(accountRef(this.#db,viewer)),tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId)),tx.get(this.#block(viewer,p.owner)),tx.get(this.#block(p.owner,viewer))]);
-  const account=row(a),image=row(i);
-  try{checkCommunity(row(v),viewer);checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);}catch{fail(404,'publication_not_found')}
-  if(b1.exists||b2.exists||image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(404,'publication_not_found');
-  return {p,image};
+  const [v,a,b1,b2,reaction]=await Promise.all([tx.get(accountRef(this.#db,viewer)),tx.get(accountRef(this.#db,p.owner)),tx.get(this.#block(viewer,p.owner)),tx.get(this.#block(p.owner,viewer)),tx.get(this.#reaction(id,viewer))]);
+  let image;
+  try{checkCommunity(row(v),viewer);image=await this.#source(tx,p,row(a));}catch{fail(404,'publication_not_found')}
+  if(b1.exists||b2.exists)fail(404,'publication_not_found');
+  return {p,image,cheered:reaction.exists};
  }
  async read(uid,id,{includeImage=false}={}){
   const viewer=ownerKey(uid),result=await this.#db.runTransaction(tx=>this.#visible(tx,viewer,id));
-  const {p,image}=result;
-  const view={id,caption:p.caption,revision:p.revision,createdAt:p.createdAt};
-  if(!includeImage)return view;
+  const {p,image,cheered}=result,view=postView(p,viewer,cheered);
+  if(!includeImage||!image)return view;
   const bytes=await this.#objects.get(image.objectName,image.generation,image.bytes);
   if(!Buffer.isBuffer(bytes)||bytes.length!==image.bytes||imageHash(bytes)!==image.sha256)fail(503,'photo_integrity_error');
-  await this.#db.runTransaction(async tx=>{const next=await this.#visible(tx,viewer,id);if(next.p.revision!==p.revision)fail(404,'publication_not_found')});
-  return {...view,imageBase64:bytes.toString('base64')};
+  const next=await this.#db.runTransaction(tx=>this.#visible(tx,viewer,id));
+  if(next.p.revision!==p.revision)fail(404,'publication_not_found');
+  return {...postView(next.p,viewer,next.cheered),imageBase64:bytes.toString('base64')};
+ }
+ async react(uid,input){
+  if(!exact(input,['postId','active'])||typeof input.active!=='boolean')fail(400,'invalid_reaction');
+  const viewer=ownerKey(uid),ref=this.#post(input.postId),reaction=this.#reaction(input.postId,viewer);
+  return this.#db.runTransaction(async tx=>{
+   const {p,cheered}=await this.#visible(tx,viewer,input.postId);
+   if(p.owner===viewer)fail(400,'self_reaction');
+   const count=p.cheers??0;
+   if(!validInt(count,0,1_000_000_000))fail(503,'publication_integrity_error');
+   if(cheered===input.active)return {cheered,cheers:count};
+   const next=count+(input.active?1:-1);
+   if(!validInt(next,0,1_000_000_000))fail(503,'publication_integrity_error');
+   if(input.active)tx.set(reaction,{postId:p.id,owner:viewer,createdAt:this.#clock()});
+   else tx.delete(reaction);
+   // Reactions do not change moderation revision.
+   tx.set(ref,{...p,cheers:next});
+   return {cheered:input.active,cheers:next};
+  });
  }
  #page(input){
   if(!exact(input,['cursor','limit'])||!validInt(input.limit,1,30)||
@@ -101,33 +162,54 @@ export class RuntimeMediaPublication{
   }
   return {items,cursor:page.cursor};
  }
+ async mine(uid,input){
+  const owner=ownerKey(uid);this.#page(input);
+  return this.#db.runTransaction(async tx=>{
+   const a=row(await tx.get(accountRef(this.#db,owner)));
+   if(!a||a.ownerKey!==owner)fail(404,'account_not_found');
+   let q=this.#db.collection('runtimePublications').where('owner','==',owner).orderBy('createdAt','desc').orderBy('id','asc');
+   if(input.cursor)q=q.startAfter(input.cursor.at,input.cursor.id);
+   const page=await tx.get(q.limit(input.limit)),last=page.docs.at(-1)?.data(),items=[];
+   for(const d of page.docs){
+    const p=d.data();if(p.owner!==owner||!states.includes(p.state))continue;
+    let sourceReady=false;
+    if(p.state!=='withdrawn')try{await this.#source(tx,p,a);sourceReady=true}catch{/* withdrawal remains available */}
+    items.push({id:p.id,revision:p.revision,state:p.state,createdAt:p.createdAt,
+      caption:sourceReady?p.caption:'',hasImage:sourceReady&&hasImage(p),sourceReady});
+   }
+   return {items,cursor:page.size===input.limit&&last?{at:last.createdAt,id:last.id}:null};
+  });
+ }
  async queue(uid,input){
-  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const moderator=ownerKey(uid);this.#page(input);
   const page=await this.#query(['pending_review','reported'],input),items=[];
   for(const d of page.docs){
    const p=d.data();if(p.owner!==moderator)items.push({id:p.id,revision:p.revision,state:p.state,createdAt:p.createdAt});
   }
-  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  if(!await this.#isModerator(uid))fail(403,'moderator_required');
   return {items,cursor:page.cursor};
  }
  async reviewRead(uid,id){
-  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const owner=ownerKey(uid),ref=this.#post(id);
   const load=()=>this.#db.runTransaction(async tx=>{
    const p=row(await tx.get(ref));
    if(!p||p.owner===owner||!['pending_review','reported'].includes(p.state))fail(404,'publication_not_found');
-   const [a,i]=await Promise.all([tx.get(accountRef(this.#db,p.owner)),tx.get(photoRef(this.#db,p.photoId))]);
-   const account=row(a),image=row(i);
-   checkCommunity(account,p.owner);assertPhotoAccount(account,p.owner,{read:true});assertReadyPhoto(image,p.owner,p.photoId);
-   if(image.revision!==p.photoRevision||image.generation!==p.photoGeneration||(account.communityEpoch??0)!==p.communityEpoch||(account.photoEpoch??0)!==p.photoEpoch)fail(404,'publication_not_found');
-   return {p,image};
+   const account=row(await tx.get(accountRef(this.#db,p.owner))),image=await this.#source(tx,p,account);
+   const reports=await tx.get(this.#db.collection('runtimeCommunityReports').where('postId','==',id).limit(30));
+   const reportReasons=[...new Set(reports.docs.map(d=>d.data().reason))].filter(r=>reasons.has(r)).sort();
+   return {p,image,reportReasons};
   });
-  const {p,image}=await load(),bytes=await this.#objects.get(image.objectName,image.generation,image.bytes);
-  if(!Buffer.isBuffer(bytes)||bytes.length!==image.bytes||imageHash(bytes)!==image.sha256)fail(503,'photo_integrity_error');
-  if(await this.#moderator(uid)!==true)fail(403,'moderator_required');
+  const {p,image}=await load();let bytes=null;
+  if(image){
+   bytes=await this.#objects.get(image.objectName,image.generation,image.bytes);
+   if(!Buffer.isBuffer(bytes)||bytes.length!==image.bytes||imageHash(bytes)!==image.sha256)fail(503,'photo_integrity_error');
+  }
+  if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const current=await load();if(current.p.revision!==p.revision)fail(409,'publication_review_conflict');
-  return {id,caption:p.caption,revision:p.revision,imageBase64:bytes.toString('base64')};
+  return {id,caption:p.caption,revision:p.revision,hasImage:hasImage(p),reportReasons:current.reportReasons,
+    ...(bytes?{imageBase64:bytes.toString('base64')}:{})};
  }
  async withdraw(uid,input){
   if(!exact(input,['postId','expectedRevision'])||!validInt(input.expectedRevision,1))fail(400,'invalid_withdrawal');
@@ -137,7 +219,7 @@ export class RuntimeMediaPublication{
    if(p.state==='withdrawn')return {id:p.id,state:p.state,revision:p.revision};
    if(p.revision!==input.expectedRevision)fail(409,'publication_conflict');
    const revision=p.revision+1;
-   tx.set(ref,{id:p.id,owner,state:'withdrawn',revision,fingerprint:p.fingerprint,withdrawnAt:this.#clock()});
+   tx.set(ref,{id:p.id,owner,state:'withdrawn',revision,createdAt:p.createdAt,fingerprint:p.fingerprint,withdrawnAt:this.#clock()});
    return {id:p.id,state:'withdrawn',revision};
   });
  }

@@ -100,7 +100,7 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     if(request?.path?.startsWith('/v1/community-media/')){
       if(!publication)fail(503,'media_publication_disabled');
       if(request.method!=='POST')fail(404,'unknown_route');
-      const admin=['/v1/community-media/review','/v1/community-media/review-read','/v1/community-media/queue'].includes(request.path);
+      const admin=['/v1/community-media/role','/v1/community-media/review','/v1/community-media/review-read','/v1/community-media/queue'].includes(request.path);
       const uid=await gated(admin?'moderator':'community')(request.headers),b=request.body;
       switch(request.path){
        case '/v1/community-media/consent':return publication.consent(uid,b);
@@ -109,6 +109,9 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
        case '/v1/community-media/review-read':if(!exact(b,['postId']))fail(400,'invalid_post_request');return publication.reviewRead(uid,b.postId);
        case '/v1/community-media/read':if(!exact(b,['postId','includeImage'])||typeof b.includeImage!=='boolean')fail(400,'invalid_post_request');return publication.read(uid,b.postId,{includeImage:b.includeImage});
        case '/v1/community-media/feed':return publication.feed(uid,b);
+       case '/v1/community-media/mine':return publication.mine(uid,b);
+       case '/v1/community-media/react':return publication.react(uid,b);
+       case '/v1/community-media/role':if(!exact(b,[]))fail(400,'invalid_role_request');return publication.role(uid);
        case '/v1/community-media/queue':return publication.queue(uid,b);
        case '/v1/community-media/withdraw':return publication.withdraw(uid,b);
        case '/v1/community-media/report':return publication.report(uid,b);
