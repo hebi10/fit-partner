@@ -1,6 +1,7 @@
 package com.haebi.fitpartner.onboarding
 
 import android.content.Context
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -39,6 +40,7 @@ object PlatformAuth {
             task.addOnCompleteListener{r->
                 if(c.isActive){
                     if(r.isSuccessful)c.resume(r.result)
+                    else if(r.exception is FirebaseNetworkException)c.resumeWithException(com.haebi.fitpartner.runtime.RuntimeNetworkUnavailable())
                     else c.resumeWithException(IllegalStateException("Authentication service unavailable"))
                 }
             }

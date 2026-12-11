@@ -6,6 +6,9 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import javax.net.ssl.HttpsURLConnection
 
 /** Only short-lived Firebase ID and App Check credentials. Never saved by this client or logged. */
@@ -45,6 +48,7 @@ enum class RuntimeRoute(val method:String,val path:String) {
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
+class RuntimeNetworkUnavailable:java.io.IOException("Network unavailable")
 
 interface RuntimeTransport {
     suspend fun call(uid:String,route:RuntimeRoute,body:JSONObject?=null):JSONObject
@@ -75,7 +79,7 @@ class RuntimeHttpsClient(
         val token=credentials(uid)?:throw RuntimeRequestException(401)
         require(token.uid==uid && currentUid()==uid)
         require(listOf(token.idToken,token.appCheckToken).all { it.length in 1..8192 && it.none(Char::isWhitespace) && it.none(Char::isISOControl) })
-        val result=withContext(Dispatchers.IO) {
+        val result=try{withContext(Dispatchers.IO) {
             val connection=base.resolve(route.path).toURL().openConnection() as HttpsURLConnection
             try {
                 connection.instanceFollowRedirects = false
@@ -114,6 +118,9 @@ class RuntimeHttpsClient(
                 if(route==RuntimeRoute.MEDIA_LIST)JSONObject().put("photos",JSONArray(raw))else JSONObject(raw)
             }finally{connection.disconnect()}
         }
+        }catch(_:UnknownHostException){throw RuntimeNetworkUnavailable()}
+        catch(_:SocketTimeoutException){throw RuntimeNetworkUnavailable()}
+        catch(_:SocketException){throw RuntimeNetworkUnavailable()}
         if(currentUid()!=uid)throw RuntimeRequestException(401)
         return result
     }

@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haebi.fitpartner.onboarding.OnboardingScreen
+import com.haebi.fitpartner.onboarding.EncryptedOfflineSessionCache
 import com.haebi.fitpartner.onboarding.OnboardingViewModel
 import com.haebi.fitpartner.onboarding.PlatformAuth
 import com.haebi.fitpartner.runtime.PlatformRuntime
@@ -27,7 +28,8 @@ class MainActivity : ComponentActivity() {
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                OnboardingViewModel(gateway,PlatformRuntime.profiles(gateway)) as T
+                OnboardingViewModel(gateway,PlatformRuntime.profiles(gateway),
+                    if(gateway.production&&gateway.available)EncryptedOfflineSessionCache(applicationContext,gateway::currentUid)else null) as T
         }
         setContent {
             FitPartnerTheme {
@@ -41,7 +43,7 @@ class MainActivity : ComponentActivity() {
                 val community=remember(gateway){PlatformRuntime.community(gateway)}
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient,nutritionClient,billing,photos,community),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient.takeUnless{state.offline},nutritionClient.takeUnless{state.offline},billing.takeUnless{state.offline},photos.takeUnless{state.offline},community.takeUnless{state.offline},state.offline),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

@@ -25,7 +25,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null,val community:RuntimeCommunityClient?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null,val community:RuntimeCommunityClient?=null,val offline:Boolean=false)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -54,6 +54,8 @@ private fun stateText(state:String)=when(state){
         Text("Fit Partner",style=MaterialTheme.typography.labelLarge)
         Text(when(tab){AppTab.STATUS->"나의 상태";AppTab.WORKOUT->"운동";AppTab.COMMUNITY->"사진·소통";AppTab.SERVICE->"서비스";AppTab.SETTINGS->"설정"},style=MaterialTheme.typography.headlineMedium)
         HorizontalDivider()
+        if(home.offline)Text("오프라인 기록 모드 · 이전에 확인된 계정의 로컬 데이터만 이용합니다. AI·결제·공개 기능은 중지됩니다.",
+            color=MaterialTheme.colorScheme.error,modifier=Modifier.testTag("runtime_offline"))
         when(tab){
             AppTab.STATUS->{
                 Text("저장된 프로필",style=MaterialTheme.typography.titleLarge)
@@ -68,13 +70,13 @@ private fun stateText(state:String)=when(state){
                     RuntimeRecordControls(tab,access,profile.timezone,profile.consent.healthDataAccepted,busy,
                         home.nutritionClient?.let{AiRecordAccess(it,account)})
                 } }
-                Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("프로필 수정")}
+                Button(onClick=onEdit,enabled=!busy&&!home.offline,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("프로필 수정")}
             }
             AppTab.WORKOUT->{
                 Text("주 "+profile.training.weeklyDays+"일 운동 목표",style=MaterialTheme.typography.titleLarge)
                 val access=home.recordAccess
                 val client=home.planClient
-                if(access!=null&&client!=null)key(access.uid,account.profileRevision){
+                if(access!=null)key(access.uid,account.profileRevision){
                     RuntimePlanControls(home,access,client,busy,onRefresh)
                 }else Text("운동 계획 서비스를 이용할 수 없습니다. 수동 운동 기록은 별도로 이용할 수 있습니다.")
                 home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
@@ -109,7 +111,7 @@ private fun stateText(state:String)=when(state){
                 Text("건강정보 처리: "+if(profile.consent.healthDataAccepted)"동의" else "미동의")
                 Text("외부 AI 처리: "+if(profile.consent.externalAiAccepted)"동의" else "미동의")
                 Text("사진 저장: "+if(account.photoConsent)"동의" else "미동의")
-                Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
+                Button(onClick=onEdit,enabled=!busy&&!home.offline,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
                 OutlinedButton(onClick=onLogout,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_logout")){Text("로그아웃")}
                 home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
                 val moderation=home.community
@@ -123,6 +125,6 @@ private fun stateText(state:String)=when(state){
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error)Text("서버 정보를 확인하지 못했습니다.",color=MaterialTheme.colorScheme.error)
         OutlinedButton(onClick=onRefresh,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_refresh")){Text("서버 정보 새로고침")}
-        Text("서버 확인 시점의 상태입니다. AI 사용·구매 권한은 각 요청에서 다시 검증합니다.",style=MaterialTheme.typography.bodySmall)
+        Text(if(home.offline)"이용 동의와 계정 상태를 다시 확인하려면 인터넷에 연결하세요." else "서버 확인 시점의 상태입니다. AI 사용·구매 권한은 각 요청에서 다시 검증합니다.",style=MaterialTheme.typography.bodySmall)
     }
 }
