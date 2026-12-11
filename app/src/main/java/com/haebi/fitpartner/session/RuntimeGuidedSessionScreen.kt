@@ -187,6 +187,7 @@ private fun phaseLabel(phase:Phase)=when(phase){
         .verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("음성 운동 트레이닝",style=MaterialTheme.typography.headlineMedium)
         Text(day.date.toString()+" · "+phaseLabel(state.phase),modifier=Modifier.testTag("guided_phase"))
+        if(day.date!=java.time.LocalDate.now(java.time.ZoneId.of(initial.value.zone)))Text("이전 날짜 운동입니다. 완료한 세트는 원래 운동 날짜로 기록됩니다.",style=MaterialTheme.typography.bodySmall)
         Text("실제 자세를 측정하지 않습니다. 통증이나 이상 증상이 있으면 즉시 운동을 중단하세요.")
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Switch(voiceOn,{voiceOn=it;if(!it)coach?.stop()},enabled=voiceReady&&foreground&&!blocked,modifier=Modifier.testTag("guided_voice"))

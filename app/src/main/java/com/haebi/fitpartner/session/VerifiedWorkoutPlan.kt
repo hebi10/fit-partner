@@ -85,21 +85,36 @@ class VerifiedWorkoutDay private constructor(
             catalog: ExerciseCatalog,
             context: ExerciseContext
         ): VerifiedWorkoutDay {
-            require(catalog.releaseReady && catalog.catalogVersion == plan.catalogVersion)
-            require(context.activeSymptoms == false)
             val day = plan.days.single { it.date == date && it.workout }
+            return verify(plan.planId+"-"+date,plan.catalogVersion,date,day.exercises,catalog,context)
+        }
+
+        /** Existing encrypted session, revalidated against the current reviewed catalog and restrictions. */
+        internal fun recover(date:LocalDate,stored:SessionPlan,catalog:ExerciseCatalog,context:ExerciseContext):VerifiedWorkoutDay{
+            require(stored.id.endsWith("-"+date)&&stored.id.removeSuffix("-"+date).matches(Regex("[A-Za-z0-9_-]{8,80}")))
+            require(stored.exercises.size==3)
+            val exercises=stored.exercises.map{e->
+                RuntimePlanExercise(e.id,e.sets,8,10,e.restSeconds,listOf(e.id+":cue:1"),5)
+            }
+            return verify(stored.id,stored.catalogVersion,date,exercises,catalog,context).also{require(it.sessionPlan==stored)}
+        }
+
+        private fun verify(id:String,version:String,date:LocalDate,items:List<RuntimePlanExercise>,
+            catalog:ExerciseCatalog,context:ExerciseContext):VerifiedWorkoutDay{
+            require(catalog.releaseReady && catalog.catalogVersion == version)
+            require(context.activeSymptoms == false && items.size==3)
             val groups = listOf(
                 setOf("horizontal_push", "vertical_push"),
                 setOf("horizontal_pull", "vertical_pull"),
                 setOf("squat", "lunge", "hinge", "hip_extension")
             )
-            val verified = day.exercises.mapIndexed { index, item ->
+            val verified = items.mapIndexed { index, item ->
                 val record = requireNotNull(catalog.guidance(item.exerciseId, context))
                 require(record.movement in groups[index])
                 require(item.cueIds == listOf(record.id + ":cue:1"))
                 VerifiedExercise(item.copy(cueIds = item.cueIds.toList()), record.name, record.cues.first())
             }
-            val sessionPlan = SessionPlan(plan.planId + "-" + date, plan.catalogVersion,
+            val sessionPlan = SessionPlan(id, version,
                 verified.map { PlannedExercise(it.plan.exerciseId, it.plan.sets, it.plan.restSeconds) })
             return VerifiedWorkoutDay(date, sessionPlan, verified.toList())
         }
