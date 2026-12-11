@@ -51,5 +51,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "runtimeRecordBackups",
+      "fieldPath": "ciphertext",
+      "indexes": []
+    }
+  ]
 }

@@ -8,6 +8,7 @@ import {billingConfigFor} from './billing-config.mjs';
 import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profile.mjs';
 import {fail} from './runtime-contract.mjs';
 import {RuntimeRateLimiter} from './rate-limit.mjs';
+import {RuntimeRecordSync} from './record-sync.mjs';
 import {RuntimePrivateMedia,createPrivateObjectStore} from './private-media.mjs';
 import {RuntimeMediaPublication} from './media-publication.mjs';
 import {RuntimeMealPhotoLedger,createMealPhotoHandler} from './meal-photo-ledger.mjs';
@@ -23,7 +24,7 @@ import {createOpenAiMealTextProvider} from './openai-meal-text.mjs';
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
  * HTTPS, per-route rate limiting and explicit operator configuration.
  */
-export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,mealTextPricing,clock=()=>Date.now()}={}){
+export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,mealTextPricing,recordSync,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
   const limiter=new RuntimeRateLimiter(db,{clock});
   const gated=scope=>async headers=>{
@@ -32,6 +33,8 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     return uid;
   };
   const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
+  if(features.recordSync===true&&!profile)fail(503,'profile_runtime_disabled');
+  const records=features.recordSync===true?new RuntimeRecordSync(db,{...recordSync,clock}):null;
   let report=null,billingRefresh=null,plan=null,mealText=null;
   if(features.mealText===true){
     if(!profile)fail(503,'profile_runtime_disabled');
@@ -83,6 +86,19 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     }
     if(request?.path==='/v1/ai/meal-photo'){
       if(!meal)fail(503,'photo_ai_disabled');return meal(request);
+    }
+    if(request?.path?.startsWith('/v1/records/')){
+      if(!records)fail(503,'record_backup_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const uid=await gated('records')(request.headers),b=request.body;
+      switch(request.path){
+       case '/v1/records/status':if(!exact(b,[]))fail(400,'invalid_record_backup_request');return records.status(uid);
+       case '/v1/records/consent':return records.consent(uid,b);
+       case '/v1/records/read':if(!exact(b,[]))fail(400,'invalid_record_backup_request');return records.read(uid);
+       case '/v1/records/write':return records.write(uid,b);
+       case '/v1/records/erase':return records.erase(uid,b);
+       default:fail(404,'unknown_route');
+      }
     }
     if(request?.path?.startsWith('/v1/media/')){
       if(!privateMedia)fail(503,'private_media_disabled');
