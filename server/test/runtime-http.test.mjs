@@ -41,3 +41,10 @@ test('account projection contains no token, owner or role and never restores tri
  assert.equal('ownerKey' in result,false);assert.equal('moderator' in result,false);assert.equal('paid' in result,false);
  assert.equal(accountStatus(null,owner,opts).registered,false);
 });
+
+test('plan feature requires explicitly enabled profile and plan runtime',()=>{
+ const owner=ownerKey('fixture-user');const now=1000;
+ assert.equal(accountStatus(null,owner,{now,features:{profile:true}}).features.planGeneration,false);
+ assert.equal(accountStatus(null,owner,{now,features:{planGeneration:true}}).features.planGeneration,false);
+ assert.equal(accountStatus(null,owner,{now,features:{profile:true,planGeneration:true}}).features.planGeneration,true);
+});

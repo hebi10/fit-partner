@@ -6,7 +6,7 @@ import {classifyVerifiedPlay,resolveServiceAccess} from '../core/subscription-po
  */
 export function accountStatus(account,owner,{billing,features={},now}){
  if(!validInt(now,0,Number.MAX_SAFE_INTEGER))fail(503,'invalid_clock');
- const flags={profile:features.profile===true,reportSelection:features.reportSelection===true,
+ const flags={profile:features.profile===true,planGeneration:features.profile===true&&features.planGeneration===true,reportSelection:features.reportSelection===true,
    billingRefresh:features.billingRefresh===true,privateMedia:features.privateMedia===true,
    mediaPublication:features.privateMedia===true&&features.mediaPublication===true,
    mealPhoto:features.privateMedia===true&&features.mealPhoto===true};

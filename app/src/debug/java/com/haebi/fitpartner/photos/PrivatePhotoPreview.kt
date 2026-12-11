@@ -62,9 +62,15 @@ private fun syntheticImage(index:Int):ByteArray{
     suspend fun load(){records=withContext(Dispatchers.IO){store.list(access)};selected=selected.filter{id->records.any{it.id==id}}}
     LaunchedEffect(store){try{load()}catch(e:CancellationException){throw e}catch(_:Exception){failed=true}finally{busy=false}}
     LaunchedEffect(selected,records){
-        copies=emptyList()
-        try{copies=withContext(Dispatchers.IO){selected.mapNotNull{store.get(access,it)}}}
-        catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
+        val requested=selected.toList()
+        try{
+            // Publish the complete result once; avoid removing and recreating the comparison tree on every load.
+            copies=withContext(Dispatchers.IO){requested.mapNotNull{store.get(access,it)}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){copies=emptyList();failed=true}
+    }
+    // Never display a stale copy after deselection, deletion or a revision change.
+    val visibleCopies=selected.mapNotNull{id->
+        copies.firstOrNull{copy->copy.record.id==id&&records.any{it.id==id&&it.revision==copy.record.revision}}
     }
     fun mutate(action:()->Unit){
         if(busy)return
@@ -86,7 +92,7 @@ private fun syntheticImage(index:Int):ByteArray{
         },enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("photo_add")){Text("합성 사진 추가")}
         Text("비공개 기록 ${records.size}장",modifier=Modifier.testTag("photo_count"))
         if(records.isEmpty()&&!busy)Text("저장된 사진이 없습니다.",modifier=Modifier.testTag("photo_empty"))
-        records.forEach{record->
+        records.forEach{record->key(record.id){
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f)){
@@ -95,20 +101,20 @@ private fun syntheticImage(index:Int):ByteArray{
                 }
                 Checkbox(record.id in selected,{checked->
                     selected=if(checked)(selected+record.id).takeLast(2) else selected-record.id
-                },modifier=Modifier.testTag("photo_select_"+record.id))
+                },enabled=!busy,modifier=Modifier.testTag("photo_select_"+record.id))
             }
             OutlinedButton(onClick={pendingDelete=record},enabled=!busy,modifier=Modifier.fillMaxWidth().testTag("photo_delete_"+record.id)){Text("삭제")}
-        }
-        if(copies.isNotEmpty()){
-            Text(if(copies.size==2)"선택한 두 사진 비교" else "사진 상세",style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("photo_comparison"))
+        }}
+        if(visibleCopies.isNotEmpty()){
+            Text(if(visibleCopies.size==2)"선택한 두 사진 비교" else "사진 상세",style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("photo_comparison"))
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                copies.forEach{copy->
+                visibleCopies.forEach{copy->key(copy.record.id,copy.record.revision){
                     val bitmap=remember(copy.record.id,copy.record.revision){BitmapFactory.decodeByteArray(copy.png,0,copy.png.size)}
                     Column(Modifier.weight(1f)){
                         if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription="합성 사진 ${copy.record.date}",modifier=Modifier.fillMaxWidth().aspectRatio(.75f))
                         Text(copy.record.date.toString())
                     }
-                }
+                }}
             }
         }
         OutlinedButton(onClick=onClose,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("닫기")}

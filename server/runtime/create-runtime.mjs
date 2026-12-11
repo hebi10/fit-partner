@@ -12,12 +12,14 @@ import {RuntimeMealPhotoLedger,createMealPhotoHandler} from './meal-photo-ledger
 import {createOpenAiMealPhotoProvider} from './openai-meal-photo.mjs';
 import {exact} from './runtime-contract.mjs';
 import {readRuntimeAccountStatus} from './account-status.mjs';
+import {RuntimePlanLedger,createPlanHandler} from './plan-ledger.mjs';
+import {createOpenAiPlanProvider} from './openai-plan.mjs';
 
 /** Server composition root. Does NOT initialize Firebase, listen on a port or enable paid operations.
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
  * HTTPS, per-route rate limiting and explicit operator configuration.
  */
-export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,clock=()=>Date.now()}={}){
+export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
   const limiter=new RuntimeRateLimiter(db,{clock});
   const gated=scope=>async headers=>{
@@ -26,7 +28,14 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     return uid;
   };
   const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
-  let report=null,billingRefresh=null;
+  let report=null,billingRefresh=null,plan=null;
+  if(features.planGeneration===true){
+    if(!profile)fail(503,'profile_runtime_disabled');
+    if((features.reportSelection===true&&pricing?.globalMonthlyBudgetMilliKrw!==planPricing?.globalMonthlyBudgetMilliKrw)||
+       (features.mealPhoto===true&&mealPhotoPricing?.globalMonthlyBudgetMilliKrw!==planPricing?.globalMonthlyBudgetMilliKrw))fail(503,'shared_ai_budget_required');
+    plan=createPlanHandler({verifyIdentity:gated('plan'),ledger:new RuntimePlanLedger(db,{pricing:planPricing,billing,clock}),
+      provider:createOpenAiPlanProvider({enabled:true,pricing:planPricing,getApiKey:secrets?.readOpenAiKey})});
+  }
   if(features.reportSelection===true){
     report=createReportAiHandler({enabled:true,verifyIdentity:gated('report'),ledger:new RuntimeReportLedger(db,{pricing,billing,clock}),
       provider:createOpenAiReportProvider({enabled:true,pricing,getApiKey:secrets?.readOpenAiKey})});
@@ -51,6 +60,9 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
       if(!profile)fail(503,'profile_runtime_disabled');
       if(request.method!=='GET')fail(404,'unknown_route');
       return readRuntimeAccountStatus(db,await gated('profile')(request.headers),{billing,features,now:clock()});
+    }
+    if(request?.path==='/v1/ai/plan'||request?.path==='/v1/plans/current'){
+      if(!plan)fail(503,'plan_runtime_disabled');return plan(request);
     }
     if(request?.path==='/v1/ai/meal-photo'){
       if(!meal)fail(503,'photo_ai_disabled');return meal(request);

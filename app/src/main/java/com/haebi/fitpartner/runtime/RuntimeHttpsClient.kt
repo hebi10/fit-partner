@@ -15,7 +15,9 @@ class RuntimeCredentials(val uid:String, val idToken:String, val appCheckToken:S
 enum class RuntimeRoute(val method:String,val path:String) {
     PROFILE_GET("GET","/v1/profile"),
     PROFILE_SAVE("POST","/v1/profile"),
-    ACCOUNT_STATUS("GET","/v1/account/status")
+    ACCOUNT_STATUS("GET","/v1/account/status"),
+    PLAN_CURRENT("GET","/v1/plans/current"),
+    PLAN_GENERATE("POST","/v1/ai/plan")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
