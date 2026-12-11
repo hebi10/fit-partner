@@ -6,12 +6,12 @@ import {SYNC_HTTP_LIMIT} from './record-sync.mjs';
 const routes=new Map([
  ['/v1/profile',new Set(['GET','POST'])],['/v1/account/status',new Set(['GET'])],['/v1/plans/current',new Set(['GET'])],['/v1/billing/config',new Set(['GET'])],
  ...['/v1/ai/plan','/v1/ai/report-selection','/v1/ai/local-report','/v1/ai/meal-text','/v1/ai/meal-photo','/v1/billing/refresh',
- '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list',
+ '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list','/v1/media/memo',
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
  '/v1/challenge/week','/v1/challenge/consent','/v1/challenge/start','/v1/challenge/event','/v1/community-media/submit-summary',
  '/v1/records/status','/v1/records/consent','/v1/records/read','/v1/records/write','/v1/records/erase',
- '/v1/community-media/report','/v1/community-media/block','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
+ '/v1/community-media/report','/v1/community-media/block','/v1/community-media/blocked','/v1/community-media/unblock','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
 ]);
 const MAX_JSON=64*1024,MAX_UPLOAD=Math.ceil(MAX_IMAGE_BYTES/3)*4+8192,MAX_RESPONSE=MAX_UPLOAD;
 const fail=(status,code)=>{throw new PolicyError(status,code)};
