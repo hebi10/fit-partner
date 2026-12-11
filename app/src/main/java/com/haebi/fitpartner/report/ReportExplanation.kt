@@ -22,7 +22,7 @@ object ReportExplanation {
     /** Later model adapter may choose existing fact IDs only. It cannot supply text or change values. */
     fun fromFactIds(m:ReportMetrics,ids:List<String>):List<String>{
         val available=facts(m)
-        require(ids.size<=6&&ids.distinct().size==ids.size&&ids.all{it in available})
+        require(ids.size<=7&&ids.count{it!="safety"}<=6&&ids.distinct().size==ids.size&&ids.all{it in available})
         val selected=ids.toMutableList()
         if("safety" in available&&"safety" !in selected)selected.add("safety")
         return if(selected.isEmpty())listOf("선택 기간의 기록이 부족합니다.") else selected.map{available.getValue(it)}

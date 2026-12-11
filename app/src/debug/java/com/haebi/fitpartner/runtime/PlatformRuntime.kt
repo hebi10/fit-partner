@@ -5,4 +5,6 @@ object PlatformRuntime {
     fun profiles(auth:AuthGateway):RuntimeProfileGateway?=null
     @Suppress("UNUSED_PARAMETER")
     fun plans(auth:AuthGateway):RuntimePlanClient?=null
+    @Suppress("UNUSED_PARAMETER")
+    fun nutrition(auth:AuthGateway):RuntimeNutritionClient?=null
 }

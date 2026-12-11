@@ -1,6 +1,6 @@
 import {digest,ownerKey,validInt,fail} from './runtime-contract.mjs';
 // Provisional per-account request rates, independent of AI quota. Hosting must also apply IP/edge abuse limits.
-const limits=Object.freeze({profile:8,plan:4,report:4,billing:4,photo:8,mealPhoto:4,community:20,moderator:12});
+const limits=Object.freeze({profile:8,plan:4,report:4,billing:4,photo:8,mealText:4,mealPhoto:4,community:20,moderator:12});
 export class RuntimeRateLimiter{
   #db;#clock;
   constructor(db,{clock=()=>Date.now()}={}){

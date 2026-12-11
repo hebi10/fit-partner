@@ -14,12 +14,14 @@ import {exact} from './runtime-contract.mjs';
 import {readRuntimeAccountStatus} from './account-status.mjs';
 import {RuntimePlanLedger,createPlanHandler} from './plan-ledger.mjs';
 import {createOpenAiPlanProvider} from './openai-plan.mjs';
+import {RuntimeMealTextLedger,createMealTextHandler} from './meal-text-ledger.mjs';
+import {createOpenAiMealTextProvider} from './openai-meal-text.mjs';
 
 /** Server composition root. Does NOT initialize Firebase, listen on a port or enable paid operations.
  * Hosting bootstrap must provide real project-bound Admin SDK handles, Secret Manager/ADC,
  * HTTPS, per-route rate limiting and explicit operator configuration.
  */
-export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,clock=()=>Date.now()}={}){
+export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,mealTextPricing,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
   const limiter=new RuntimeRateLimiter(db,{clock});
   const gated=scope=>async headers=>{
@@ -28,7 +30,15 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     return uid;
   };
   const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
-  let report=null,billingRefresh=null,plan=null;
+  let report=null,billingRefresh=null,plan=null,mealText=null;
+  if(features.mealText===true){
+    if(!profile)fail(503,'profile_runtime_disabled');
+    if((features.reportSelection===true&&pricing?.globalMonthlyBudgetMilliKrw!==mealTextPricing?.globalMonthlyBudgetMilliKrw)||
+       (features.planGeneration===true&&planPricing?.globalMonthlyBudgetMilliKrw!==mealTextPricing?.globalMonthlyBudgetMilliKrw)||
+       (features.mealPhoto===true&&mealPhotoPricing?.globalMonthlyBudgetMilliKrw!==mealTextPricing?.globalMonthlyBudgetMilliKrw))fail(503,'shared_ai_budget_required');
+    mealText=createMealTextHandler({verifyIdentity:gated('mealText'),ledger:new RuntimeMealTextLedger(db,{pricing:mealTextPricing,billing,clock}),
+      provider:createOpenAiMealTextProvider({enabled:true,pricing:mealTextPricing,getApiKey:secrets?.readOpenAiKey})});
+  }
   if(features.planGeneration===true){
     if(!profile)fail(503,'profile_runtime_disabled');
     if((features.reportSelection===true&&pricing?.globalMonthlyBudgetMilliKrw!==planPricing?.globalMonthlyBudgetMilliKrw)||
@@ -63,6 +73,9 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     }
     if(request?.path==='/v1/ai/plan'||request?.path==='/v1/plans/current'){
       if(!plan)fail(503,'plan_runtime_disabled');return plan(request);
+    }
+    if(request?.path==='/v1/ai/meal-text'){
+      if(!mealText)fail(503,'meal_text_disabled');return mealText(request);
     }
     if(request?.path==='/v1/ai/meal-photo'){
       if(!meal)fail(503,'photo_ai_disabled');return meal(request);
@@ -103,7 +116,8 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
       if(!profile)fail(503,'profile_runtime_disabled');
       return profile(request);
     }
-    if(request?.path==='/v1/ai/report-selection'){
+    if(request?.path==='/v1/ai/local-report'&&!profile)fail(503,'profile_runtime_disabled');
+    if(request?.path==='/v1/ai/report-selection'||request?.path==='/v1/ai/local-report'){
       if(!report)fail(503,'ai_provider_disabled');
       return report(request);
     }

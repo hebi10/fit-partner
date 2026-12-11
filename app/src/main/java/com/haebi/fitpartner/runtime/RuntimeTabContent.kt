@@ -18,7 +18,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -56,8 +56,11 @@ private fun stateText(state:String)=when(state){
                     Text("체중: "+profile.basic.weightKg.ifBlank{"미입력"}+if(profile.basic.weightKg.isNotBlank())" kg" else "")
                 }
                 Text("운동 계획: 주 "+profile.training.weeklyDays+"일")
-                Text("신체·식단·운동 기록은 계정별로 이 기기에 저장됩니다. AI 분석과 서버 동기화는 아직 연결되지 않았습니다.")
-                home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
+                Text("신체·식단·운동 기록은 계정별로 이 기기에 저장됩니다. AI 분석은 사용 가능 여부를 확인하며 클라우드 동기화는 아직 제공되지 않습니다.")
+                home.recordAccess?.let { access->key(access.uid,account.profileRevision){
+                    RuntimeRecordControls(tab,access,profile.timezone,profile.consent.healthDataAccepted,busy,
+                        home.nutritionClient?.let{AiRecordAccess(it,account)})
+                } }
                 Button(onClick=onEdit,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("프로필 수정")}
             }
             AppTab.WORKOUT->{

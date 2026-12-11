@@ -38,7 +38,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     private fun decode(row:PrivateRecordRow):Entry{
         val j=JSONObject(cipher.decrypt(row))
-        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session"))
+        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session","report-selection"))
         return Entry(row,j.getString("kind"),j.getString("id"),j.getString("value"))
     }
     private fun all(dao:PrivateRecordDao):List<Entry>{
@@ -78,10 +78,34 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         put(it,"checkin",value.date.toString(),expected,HealthSnapshot.encode(value))
     }
     suspend fun saveMeal(expected:RecordVersion?,value:MealRecord):RecordVersion=operation(true){
-        // This entry point is manual only. Never label user-supplied values as provider estimates.
-        require(value.nutrition==null||value.nutrition.originalSource==NutritionSource.USER_ENTERED)
+        // New estimates enter through explicit confirmation only. Manual corrections preserve the original range.
+        val n=value.nutrition
+        if(n?.originalSource==NutritionSource.AI_ESTIMATE){
+            val prior=all(it).singleOrNull{e->e.kind=="meal"&&e.id==value.id}?:throw RecordConflict()
+            val original=HealthSnapshot.meal(prior.value)
+            val previous=requireNotNull(original.nutrition)
+            require(original.foodName==value.foodName&&original.amountGrams==value.amountGrams)
+            require(previous.originalSource==NutritionSource.AI_ESTIMATE&&
+                previous.original==n.original&&previous.estimateRange==n.estimateRange)
+        }else require(n==null||n.originalSource==NutritionSource.USER_ENTERED)
         require(value.foodName.none{it.isISOControl()})
         put(it,"meal",value.id,expected,HealthSnapshot.encode(value))
+    }
+    suspend fun saveConfirmedEstimate(value:MealRecord):RecordVersion=operation(true){
+        require(value.foodName.none{it.isISOControl()}&&value.amountGrams!=null&&value.amountGrams in 1..2000)
+        val n=requireNotNull(value.nutrition)
+        require(n.originalSource==NutritionSource.AI_ESTIMATE&&n.estimateRange!=null&&n.correction==null)
+        put(it,"meal",value.id,null,HealthSnapshot.encode(value))
+    }
+    suspend fun reportSelection(period:String):RecordValue<SavedReportSelection>?=operation(true){dao->
+        all(dao).singleOrNull{it.kind=="report-selection"&&it.id==period}?.let{entry->
+            val value=SavedReportSelection.decode(entry.value)
+            check(value.periodKey==entry.id)
+            RecordValue(RecordVersion(entry.row.slot,entry.row.revision),value)
+        }
+    }
+    suspend fun saveReportSelection(expected:RecordVersion?,value:SavedReportSelection):RecordVersion=operation(true){
+        put(it,"report-selection",value.periodKey,expected,value.encode())
     }
     suspend fun saveWorkout(expected:RecordVersion?,value:ManualWorkout):RecordVersion=operation(true){
         put(it,"workout",value.id,expected,ManualWorkoutCodec.encode(value))
@@ -124,7 +148,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         }
     }
     suspend fun remove(kind:String,id:String,expected:RecordVersion)=operation(false){dao->
-        require(kind in setOf("checkin","meal","workout","session")&&expected.revision>0)
+        require(kind in setOf("checkin","meal","workout","session","report-selection")&&expected.revision>0)
         val entry=all(dao).singleOrNull{it.kind==kind&&it.id==id}?:throw RecordConflict()
         if(RecordVersion(entry.row.slot,entry.row.revision)!=expected||dao.remove(owner,entry.row.slot,expected.revision)!=1)throw RecordConflict()
     }

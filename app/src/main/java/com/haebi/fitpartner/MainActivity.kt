@@ -34,9 +34,10 @@ class MainActivity : ComponentActivity() {
                 var preview by rememberSaveable { mutableStateOf(false) }
                 val state by model.state.collectAsStateWithLifecycle()
                 val planClient=remember(gateway){PlatformRuntime.plans(gateway)}
+                val nutritionClient=remember(gateway){PlatformRuntime.nutrition(gateway)}
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient,nutritionClient),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

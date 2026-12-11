@@ -22,6 +22,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.haebi.fitpartner.health.*
 import com.haebi.fitpartner.navigation.AppTab
 import com.haebi.fitpartner.report.*
+import com.haebi.fitpartner.runtime.AiRecordAccess
 import com.haebi.fitpartner.session.SetResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -30,7 +31,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-private enum class RecordPage(val label:String){HEALTH("신체·식단 기록"),WORKOUT("수동 운동 기록"),REPORT("기록 기반 보고서")}
+private enum class RecordPage(val label:String){HEALTH("신체·식단 기록"),WORKOUT("수동 운동 기록"),REPORT("기록 기반 보고서"),AI_MEAL("AI 식단 추정")}
 private data class DeleteTarget(val kind:String,val id:String,val version:RecordVersion)
 private fun formatted(v:Int?,places:Int)=v?.let{BigDecimal(it).movePointLeft(places).stripTrailingZeros().toPlainString()}.orEmpty()
 private fun scaled(value:String,places:Int):Int?{
@@ -41,7 +42,7 @@ private fun scaled(value:String,places:Int):Int?{
 private fun integer(value:String)=scaled(value,0)
 private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";MealType.LUNCH->"점심";MealType.DINNER->"저녁";MealType.SNACK->"간식"}
 
-@Composable internal fun RuntimeRecordControls(tab:AppTab,access:RuntimeRecordAccess,zone:String,allowed:Boolean,outerBusy:Boolean){
+@Composable internal fun RuntimeRecordControls(tab:AppTab,access:RuntimeRecordAccess,zone:String,allowed:Boolean,outerBusy:Boolean,ai:AiRecordAccess?=null){
     val context=LocalContext.current.applicationContext
     val repo=remember(access.uid){RuntimeRecordRepository(context,access.uid,access.currentUid,access.healthAllowed)}
     val scope=rememberCoroutineScope()
@@ -54,6 +55,10 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         if(tab==AppTab.STATUS){
             RecordButton("신체·식단 기록","runtime_health_open",allowed&&!outerBusy){page=RecordPage.HEALTH}
             RecordButton("기록 기반 보고서","runtime_report_open",allowed&&!outerBusy){page=RecordPage.REPORT}
+            if(ai!=null){
+                RecordButton("AI 식단 추정","runtime_ai_meal_open",allowed&&!outerBusy&&ai.canMeal){page=RecordPage.AI_MEAL}
+                if(!ai.canMeal)Text("AI 식단 추정은 서버 활성화·AI 동의·이용 권한 확인 후 사용할 수 있습니다.")
+            }
         }else RecordButton("수동 운동 기록·내역","runtime_workout_open",allowed&&!outerBusy){page=RecordPage.WORKOUT}
     }
     if(tab==AppTab.SETTINGS){
@@ -72,7 +77,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         }}){Text("삭제")}},dismissButton={TextButton(onClick={confirmPurge=false}){Text("취소")}})
     val selected=page
     if(selected!=null&&allowed)Dialog(onDismissRequest={},properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false,usePlatformDefaultWidth=false,securePolicy=SecureFlagPolicy.SecureOn)){
-        Surface(Modifier.fillMaxSize()){RecordContent(selected,repo,zone){page=null}}
+        Surface(Modifier.fillMaxSize()){RecordContent(selected,repo,zone,access,ai){page=null}}
     }
 }
 
@@ -89,12 +94,14 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         modifier=Modifier.fillMaxWidth().testTag(tag))
 }
 
-@Composable private fun RecordContent(page:RecordPage,repo:RuntimeRecordRepository,zone:String,onClose:()->Unit){
+@Composable private fun RecordContent(page:RecordPage,repo:RuntimeRecordRepository,zone:String,access:RuntimeRecordAccess,ai:AiRecordAccess?,onClose:()->Unit){
     val today=LocalDate.now(ZoneId.of(zone))
     var date by remember{mutableStateOf(today)}
     var period by remember{mutableStateOf(ReportPeriod.WEEKLY)}
     var data by remember{mutableStateOf<RecordOverview?>(null)}
     var busy by remember{mutableStateOf(true)}
+    var aiWorking by remember{mutableStateOf(false)}
+    val locked=busy||aiWorking
     var message by remember{mutableStateOf("")}
     var error by remember{mutableStateOf(false)}
     var generation by remember{mutableIntStateOf(0)}
@@ -106,7 +113,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         data=repo.overview(date,period,today);generation++
     }
     fun execute(label:String,action:suspend()->Unit){
-        if(busy||data==null)return
+        if(locked||data==null)return
         focus.clearFocus();keyboard?.hide()
         busy=true;error=false;message=""
         scope.launch{
@@ -129,24 +136,24 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         try{reload()}catch(e:CancellationException){throw e}catch(_:Exception){error=true;message="기록을 불러오지 못했습니다."}
         finally{busy=false}
     }
-    BackHandler{if(!busy)onClose()}
+    BackHandler{if(!locked)onClose()}
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text(page.label,style=MaterialTheme.typography.headlineMedium)
-        Text("현재 계정의 이 기기 기록만 사용합니다. AI 요청이나 결제는 실행하지 않습니다.")
+        Text("기록은 이 기기에 저장됩니다. AI 요청은 별도 동의와 확인 후에만 실행됩니다.")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            TextButton(onClick={busy=true;date=date.minusDays(1)},enabled=!busy){Text("이전 날짜")}
+            TextButton(onClick={busy=true;date=date.minusDays(1)},enabled=!locked){Text("이전 날짜")}
             Text(date.toString(),modifier=Modifier.testTag("runtime_record_date"))
-            TextButton(onClick={busy=true;date=date.plusDays(1)},enabled=!busy&&date<today){Text("다음 날짜")}
+            TextButton(onClick={busy=true;date=date.plusDays(1)},enabled=!locked&&date<today){Text("다음 날짜")}
         }
         if(page==RecordPage.REPORT){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf(ReportPeriod.DAILY to "일간",ReportPeriod.WEEKLY to "주간",ReportPeriod.MONTHLY to "월간").forEach{(p,label)->
-                    FilterChip(selected=period==p,onClick={if(period!=p){busy=true;period=p}},enabled=!busy,label={Text(label)})
+                    FilterChip(selected=period==p,onClick={if(period!=p){busy=true;period=p}},enabled=!locked,label={Text(label)})
                 }
             }
         }
-        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(message.isNotBlank())Text(message,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,modifier=Modifier.testTag("runtime_record_message"))
         val loaded=data
         if(loaded==null&&!busy)RecordButton("기록 다시 불러오기","runtime_record_reload"){requestReload()}
@@ -159,10 +166,13 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
                 RecordPage.WORKOUT->WorkoutForm(loaded.day,date,zone,busy,
                     save={rev,v->execute("운동 기록을 저장했습니다."){repo.saveWorkout(rev,v)}},delete={target=it},
                     invalid={error=true;message="운동명, 세트 수, 반복 수와 중량을 확인해 주세요."})
-                RecordPage.REPORT->ReportContent(loaded.report)
+                RecordPage.REPORT->{ReportContent(loaded.report);if(loaded.report.hasRecords)RuntimeReportAiContent(loaded.report,repo,access,ai,locked,{aiWorking=it})}
+                RecordPage.AI_MEAL->if(ai!=null)RuntimeMealAiContent(date,zone,access,ai,locked,{aiWorking=it}){v->
+                    execute("확인한 AI 식단 추정값을 저장했습니다."){repo.saveConfirmedEstimate(v)}
+                }else Text("AI 식단 추정을 이용할 수 없습니다.")
             }
         }
-        RecordButton("닫기","runtime_record_close",!busy){onClose()}
+        RecordButton("닫기","runtime_record_close",!locked){onClose()}
     }
     target?.let{t->
         AlertDialog(onDismissRequest={target=null},title={Text("기록 삭제")},text={Text("선택한 로컬 기록을 삭제합니다. 복구할 수 없습니다.")},
@@ -207,7 +217,14 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     if(day.meals.isEmpty())Text("등록한 식단이 없습니다.")
     day.meals.forEach{row->
         Text(mealLabel(row.value.type)+" · "+row.value.foodName,style=MaterialTheme.typography.titleMedium)
-        Text(row.value.nutrition?.effective?.energyKcal?.let{"입력 열량 $it kcal"}?:"열량 미입력")
+        val nutrition=row.value.nutrition
+        val source=when(nutrition?.source){
+            NutritionSource.AI_ESTIMATE->"AI 추정 중간값"
+            NutritionSource.USER_CORRECTED->"사용자 수정값"
+            else->"입력값"
+        }
+        Text(nutrition?.effective?.energyKcal?.let{"$source · $it kcal"}?:"열량 미입력")
+        nutrition?.estimateRange?.let{r->Text("원래 AI 추정 범위: "+r.lower.energyKcal+"~"+r.upper.energyKcal+" kcal",style=MaterialTheme.typography.bodySmall)}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             TextButton(onClick={select(row)},enabled=!busy){Text("수정")}
             TextButton(onClick={delete(DeleteTarget("meal",row.value.id,row.version))},enabled=!busy){Text("삭제")}
@@ -218,8 +235,10 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     MealType.entries.chunked(2).forEach{items->
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){items.forEach{t->FilterChip(selected=type==t,onClick={type=t},enabled=!busy,label={Text(mealLabel(t))})}}
     }
-    RecordField("음식명",name,{name=it},"runtime_meal_name",busy,text=true)
-    RecordField("섭취량 (g, 선택)",amount,{amount=it},"runtime_meal_amount",busy)
+    val originalAi=edit?.value?.nutrition?.takeIf{it.originalSource==NutritionSource.AI_ESTIMATE}
+    if(originalAi!=null)Text("AI 추정의 원래 음식과 분량은 유지됩니다. 다른 음식은 새 식단으로 등록하세요. 영양값은 직접 수정할 수 있습니다.")
+    RecordField("음식명",name,{name=it},"runtime_meal_name",busy||originalAi!=null,text=true)
+    RecordField("섭취량 (g, 선택)",amount,{amount=it},"runtime_meal_amount",busy||originalAi!=null)
     RecordField("열량 (kcal, 선택)",kcal,{kcal=it},"runtime_meal_kcal",busy)
     RecordField("단백질 (g, 선택)",protein,{protein=it},"runtime_meal_protein",busy,true)
     RecordField("탄수화물 (g, 선택)",carbs,{carbs=it},"runtime_meal_carbs",busy,true)
@@ -227,7 +246,11 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     RecordButton("식단 저장","runtime_save_meal",!busy){
         val v=runCatching{
             val energy=integer(kcal);val p=scaled(protein,1);val c=scaled(carbs,1);val f=scaled(fat,1)
-            val nutrition=if(listOf(energy,p,c,f).all{it==null})null else NutritionEntry(Nutrients(energy,p,c,f),NutritionSource.USER_ENTERED)
+            val nutrition=if(listOf(energy,p,c,f).all{it==null})null else{
+                val entered=Nutrients(energy,p,c,f)
+                if(originalAi==null)NutritionEntry(entered,NutritionSource.USER_ENTERED)
+                else originalAi.copy(correction=entered.takeIf{it!=originalAi.original})
+            }
             MealRecord(edit?.value?.id?:UUID.randomUUID().toString(),date,zone,type,name.trim(),integer(amount),nutrition)
         }.getOrNull()
         if(v==null)invalid()else saveMeal(edit?.version,v)
