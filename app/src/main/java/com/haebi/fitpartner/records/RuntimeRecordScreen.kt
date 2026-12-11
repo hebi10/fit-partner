@@ -69,7 +69,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
         if(result.isNotEmpty())Text(result)
     }
     if(confirmPurge)AlertDialog(onDismissRequest={confirmPurge=false},
-        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록을 모두 삭제합니다. 다른 계정, 서버 프로필, 사진은 삭제하지 않습니다. 복구할 수 없습니다.")},
+        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록과 저장된 운동 계획을 모두 삭제합니다. 다른 계정, 서버 프로필, 사진 및 로그인 상태는 삭제하지 않습니다. 복구할 수 없습니다.")},
         confirmButton={TextButton(onClick={confirmPurge=false;purging=true;result="";scope.launch{
             try{repo.purge();result="이 계정의 로컬 기록 삭제를 확인했습니다."}
             catch(e:CancellationException){throw e}catch(_:Exception){result="삭제를 확인할 수 없습니다. 다시 시도해 주세요."}

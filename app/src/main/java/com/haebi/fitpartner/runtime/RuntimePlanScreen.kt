@@ -243,7 +243,7 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
             if(feature)OutlinedButton(onClick={load()},enabled=!locked,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_plan_load")){
                 Text("저장된 운동 계획 확인")
             }
-            plan?.let{p->
+            plan?.takeIf{p->currentCatalog!=null&&runCatching{eligiblePlan(p,home,currentCatalog)}.isSuccess}?.let{p->
                 if(fromCache||home.offline)Text("이 기기에 저장된 계획 · 새 AI 요청 없이 이용",modifier=Modifier.testTag("runtime_plan_cached"))
                 p.days.forEach{d->key(d.date){
                     HorizontalDivider()

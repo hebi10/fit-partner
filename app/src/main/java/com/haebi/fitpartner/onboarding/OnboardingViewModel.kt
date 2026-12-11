@@ -91,16 +91,21 @@ class OnboardingViewModel(private val auth: AuthGateway,private val remote:Runti
         val cache=offlineCache?:return false
         if(!auth.production||auth.currentUid()!=uid||verifiedUid!=uid)return false
         val saved=try{cache.read(uid)}catch(e:CancellationException){throw e}catch(_:Exception){null}?:return false
-        val duration=saved.remaining(cache.now())
+        val duration=runCatching{saved.remaining(cache.now())}.getOrDefault(0L)
         if(duration<=0||auth.currentUid()!=uid||verifiedUid!=uid)return false
         stopOffline();offlineSnapshot=saved;revision=null
         coordinator.restoreServerProfile(saved.draft)
         publish(reviewed=true,account=saved.localAccount(),offline=true)
         offlineExpiry=viewModelScope.launch{
-            delay(duration)
-            if(mutable.value.offline&&verifiedUid==uid){
-                stopOffline()
-                mutable.value=mutable.value.copy(runtimeHome=false,runtimeAccount=null,offline=false,serverError=true,saving=false)
+            // Check the same UID and monotonic deadline, including after device sleep.
+            while(mutable.value.offline&&verifiedUid==uid){
+                val remaining=runCatching{saved.remaining(cache.now())}.getOrDefault(0L)
+                if(remaining<=0||auth.currentUid()!=uid){
+                    if(auth.currentUid()==uid)invalidateAndSignOut(uid)
+                    else{stopOffline();verifiedUid=null;revision=null;coordinator.signOut();publish()}
+                    break
+                }
+                delay(minOf(remaining,30_000L))
             }
         }
         return true
@@ -188,6 +193,7 @@ class OnboardingViewModel(private val auth: AuthGateway,private val remote:Runti
     fun reloadRemote(){
         val gateway=remote?:return;val uid=verifiedUid?:return
         if(mutable.value.busy)return
+        offlineExpiry?.cancel();offlineExpiry=null
         mutable.value=mutable.value.copy(saving=true,serverError=false)
         viewModelScope.launch{
             try{load(uid,gateway)}

@@ -13,6 +13,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.haebi.fitpartner.onboarding.*
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordRepository
+import com.haebi.fitpartner.records.CachedWorkoutPlan
+import com.haebi.fitpartner.session.*
 import com.haebi.fitpartner.ui.theme.FitPartnerTheme
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -110,6 +112,42 @@ class RuntimePlanScreenTest{
             compose.waitUntil(15000){compose.onAllNodesWithTag("guided_terminal").fetchSemanticsNodes().isNotEmpty()}
             tap("guided_close")
             assertEquals(1,generateCalls.get())
+        }finally{runBlocking{repo.purge()}}
+    }
+    @Test fun offlineCachedPlanAndYesterdaySessionRemainRecoverableWithoutNetwork(){
+        val uid="fixture-offline-ui-"+UUID.randomUUID()
+        val access=RuntimeRecordAccess(uid,{uid},{true})
+        val today=LocalDate.now(ZoneId.of(profile.timezone))
+        val previous=today.minusDays(1)
+        val repo=RuntimeRecordRepository(InstrumentationRegistry.getInstrumentation().targetContext,uid,{uid},{true})
+        val day=RuntimeWorkoutFixture.verified(previous)
+        val clock=ClockReading(1000,"fixture-old-controller")
+        val sessionId=runBlocking{
+            repo.cachePlan(CachedWorkoutPlan(1,profile.timezone,RuntimeWorkoutFixture.plan(previous)))
+            var row=repo.openGuidedSession(day,profile.timezone,clock)
+            suspend fun act(action:SessionAction){row=repo.dispatchGuidedSession(day,row,action,clock).record}
+            act(SessionAction.Start(false));act(SessionAction.WarmupDone);act(SessionAction.BeginSet(false))
+            act(SessionAction.FinishSet(requireNotNull(row.value.state.expectedSetId),SetResult(10,null,5)))
+            row.value.state.sessionId
+        }
+        try{
+            val offline=home().copy(account=home().account.copy(aiConsent=false,features=emptySet(),serviceState="verification_required"),offline=true)
+            compose.setContent{FitPartnerTheme{Surface(Modifier.fillMaxSize()){
+                Column(Modifier.verticalScroll(rememberScrollState())){
+                    RuntimePlanControls(offline,access,null,false,{},RuntimeWorkoutFixture.catalog(),enableTts=false)
+                }
+            }}}
+            ready("runtime_plan_resume_"+sessionId)
+            compose.onNodeWithTag("runtime_plan_cached").assertExists()
+            compose.onNodeWithTag("runtime_plan_load").assertDoesNotExist()
+            compose.onNodeWithTag("runtime_plan_generate").assertDoesNotExist()
+            tap("runtime_plan_resume_"+sessionId)
+            ready("guided_safe");compose.onNodeWithTag("guided_resume").assertIsNotEnabled()
+            compose.onNodeWithTag("guided_count").assertTextEquals("저장된 수행 세트 1/6")
+            tap("guided_stop")
+            compose.waitUntil(15000){compose.onAllNodesWithTag("guided_terminal").fetchSemanticsNodes().isNotEmpty()}
+            tap("guided_close")
+            compose.waitUntil(15000){compose.onAllNodesWithTag("runtime_plan_resume_"+sessionId).fetchSemanticsNodes().isEmpty()}
         }finally{runBlocking{repo.purge()}}
     }
 }
