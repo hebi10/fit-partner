@@ -3,6 +3,9 @@ import com.haebi.fitpartner.BuildConfig
 import com.haebi.fitpartner.onboarding.AuthGateway
 
 object PlatformRuntime {
+    fun nutrition(auth:AuthGateway):RuntimeNutritionClient? =
+        if(!auth.available || !auth.production) null
+        else RuntimeNutritionClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))
     fun plans(auth:AuthGateway):RuntimePlanClient? =
         if(!auth.available || !auth.production) null
         else RuntimePlanClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))

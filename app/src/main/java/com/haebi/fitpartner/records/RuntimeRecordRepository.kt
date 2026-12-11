@@ -79,19 +79,22 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     suspend fun saveMeal(expected:RecordVersion?,value:MealRecord):RecordVersion=operation(true){
         // New estimates enter through explicit confirmation only. Manual corrections preserve the original range.
-        if(value.nutrition?.originalSource==NutritionSource.AI_ESTIMATE){
+        val n=value.nutrition
+        if(n?.originalSource==NutritionSource.AI_ESTIMATE){
             val prior=all(it).singleOrNull{e->e.kind=="meal"&&e.id==value.id}?:throw RecordConflict()
             val original=HealthSnapshot.meal(prior.value)
+            val previous=requireNotNull(original.nutrition)
             require(original.foodName==value.foodName&&original.amountGrams==value.amountGrams)
-            require(original.nutrition?.originalSource==NutritionSource.AI_ESTIMATE&&
-                original.nutrition.original==value.nutrition.original&&original.nutrition.estimateRange==value.nutrition.estimateRange)
-        }else require(value.nutrition==null||value.nutrition.originalSource==NutritionSource.USER_ENTERED)
+            require(previous.originalSource==NutritionSource.AI_ESTIMATE&&
+                previous.original==n.original&&previous.estimateRange==n.estimateRange)
+        }else require(n==null||n.originalSource==NutritionSource.USER_ENTERED)
         require(value.foodName.none{it.isISOControl()})
         put(it,"meal",value.id,expected,HealthSnapshot.encode(value))
     }
     suspend fun saveConfirmedEstimate(value:MealRecord):RecordVersion=operation(true){
-        require(value.foodName.none{it.isISOControl()}&&value.amountGrams in 1..2000)
-        require(value.nutrition?.originalSource==NutritionSource.AI_ESTIMATE&&value.nutrition.estimateRange!=null&&value.nutrition.correction==null)
+        require(value.foodName.none{it.isISOControl()}&&value.amountGrams!=null&&value.amountGrams in 1..2000)
+        val n=requireNotNull(value.nutrition)
+        require(n.originalSource==NutritionSource.AI_ESTIMATE&&n.estimateRange!=null&&n.correction==null)
         put(it,"meal",value.id,null,HealthSnapshot.encode(value))
     }
     suspend fun reportSelection(period:String):RecordValue<SavedReportSelection>?=operation(true){dao->
