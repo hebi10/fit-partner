@@ -30,6 +30,14 @@ internal data class PublicationCursor(val at:Long,val id:String){
     init{require(at in 0..9_007_199_254_740_991L&&validId(id))}
 }
 internal data class CommunityPage<T>(val items:List<T>,val cursor:PublicationCursor?)
+internal data class BlockedAuthor(val id:String,val revision:Long,val at:Long){
+    init{require(validId(id)&&validRevision(revision)&&at in 0..9_007_199_254_740_991L)}
+    val label get()="작성자 "+id.take(10).uppercase(java.util.Locale.ROOT)
+    override fun toString()="BlockedAuthor(redacted)"
+}
+internal data class BlockedPage(val items:List<BlockedAuthor>,val cursor:String?){
+    init{require(items.map{it.id}.distinct().size==items.size&&items.size<=30&&(cursor==null||validId(cursor)))}
+}
 internal data class CommunityPost(val id:String,val caption:String,val revision:Long,val createdAt:Long,
     val hasImage:Boolean,val mine:Boolean,val cheers:Int,val cheered:Boolean,val attendanceSummary:Boolean=false){
     init{require(validId(id)&&validRevision(revision)&&createdAt in 0..9_007_199_254_740_991L&&
@@ -149,9 +157,30 @@ class RuntimeCommunityClient(private val transport:RuntimeTransport){
         require(j.keys().asSequence().toSet() in setOf(setOf("reported"),setOf("reported","replay"))&&j.flag("reported"))
         if(j.has("replay"))require(j.flag("replay"))
     }
-    internal suspend fun block(uid:String,id:String){
-        val j=transport.call(uid,RuntimeRoute.COMMUNITY_BLOCK,postBody(id))
-        j.keysAre("blocked");require(j.flag("blocked"))
+    private fun parseBlock(j:JSONObject):BlockedAuthor{
+        j.keysAre("id","revision","at")
+        return BlockedAuthor(j.id("id"),j.rev(),j.long("at"))
+    }
+    internal suspend fun block(uid:String,id:String):BlockedAuthor?{
+        val j=transport.call(uid,RuntimeRoute.COMMUNITY_BLOCK,postBody(id).put("includeBlock",true))
+        require(j.keys().asSequence().toSet() in setOf(setOf("blocked"),setOf("blocked","block"))&&j.flag("blocked"))
+        return if(j.has("block"))parseBlock(j.getJSONObject("block"))else null
+    }
+    internal suspend fun blocked(uid:String,cursor:String?=null,limit:Int=15):BlockedPage{
+        require(limit in 1..30&&(cursor==null||validId(cursor)))
+        val j=transport.call(uid,RuntimeRoute.COMMUNITY_BLOCKED,JSONObject().put("cursor",cursor?:JSONObject.NULL).put("limit",limit))
+        j.keysAre("items","cursor")
+        val raw=j.getJSONArray("items");require(raw.length()<=limit)
+        val next=if(j.isNull("cursor"))null else j.id("cursor")
+        require(next==null||next!=cursor)
+        val items=(0 until raw.length()).map{parseBlock(raw.getJSONObject(it))}
+        require(items.zipWithNext().all{(a,b)->a.id<b.id}&&items.all{cursor==null||it.id>cursor}&&items.all{next==null||it.id<=next})
+        return BlockedPage(items,next)
+    }
+    internal suspend fun unblock(uid:String,entry:BlockedAuthor){
+        val j=transport.call(uid,RuntimeRoute.COMMUNITY_UNBLOCK,JSONObject().put("blockId",entry.id).put("expectedRevision",entry.revision))
+        j.keysAre("id","revision","active")
+        require(j.id("id")==entry.id&&j.rev()==entry.revision+1&&!j.flag("active"))
     }
     internal suspend fun react(uid:String,id:String,active:Boolean):ReactionResult{
         val j=transport.call(uid,RuntimeRoute.COMMUNITY_REACT,postBody(id).put("active",active))

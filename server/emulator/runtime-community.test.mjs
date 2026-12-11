@@ -64,10 +64,44 @@ test('text moderation, owner history, idempotent reactions, report, block and co
   await pub.review(mod,{postId:second.id,expectedRevision:1,decision:'approve'});
   const page=await pub.feed(reader,{cursor:null,limit:1});assert.equal(page.items[0].id,second.id);
   assert.equal((await pub.feed(reader,{cursor:page.cursor,limit:1})).items[0].id,first.id);
-  await pub.block(reader,{postId:second.id});
+  const firstBlock=await pub.block(reader,{postId:second.id,includeBlock:true});
+  assert.equal(firstBlock.blocked,true);
+  const block=firstBlock.block;
+  assert.deepEqual(Object.keys(block).sort(),['at','id','revision']);
+  assert.equal(block.revision,1);assert.notEqual(block.id,ownerKey(owner));
+  assert.deepEqual(await pub.block(reader,{postId:second.id}),{blocked:true});
+  assert.deepEqual((await pub.block(reader,{postId:second.id,includeBlock:true})).block,block);
+  await reject(pub.block(reader,{postId:first.id,includeBlock:true}),'publication_not_found');
   await reject(pub.read(reader,first.id),'publication_not_found');
   await reject(pub.react(reader,{postId:second.id,active:true}),'publication_not_found');
   assert.equal((await pub.read(other,second.id)).id,second.id);
+  const pageOfBlocks=await pub.blocked(reader,{cursor:null,limit:1});
+  assert.deepEqual(pageOfBlocks.items,[block]);assert.equal(pageOfBlocks.cursor,block.id);
+  assert.deepEqual(await pub.blocked(reader,{cursor:pageOfBlocks.cursor,limit:1}),{items:[],cursor:null});
+  assert.deepEqual(await pub.blocked(other,{cursor:null,limit:10}),{items:[],cursor:null});
+  await reject(pub.unblock(other,{blockId:block.id,expectedRevision:1}),'block_not_found');
+  await reject(pub.blocked(reader,{cursor:'invalid',limit:10}),'invalid_block_page');
+  // Existing blocks created before revisions must be listed and removed without losing mutual isolation.
+  const reverse=digest([ownerKey(owner),ownerKey(reader)]);
+  await db.doc('runtimeCommunityBlocks/'+reverse).set({owner:ownerKey(owner),blocked:ownerKey(reader),at:now});
+  assert.deepEqual((await pub.blocked(owner,{cursor:null,limit:10})).items,[{id:reverse,revision:1,at:now}]);
+  const unblocked=await pub.unblock(reader,{blockId:block.id,expectedRevision:1});
+  assert.deepEqual(unblocked,{id:block.id,revision:2,active:false});
+  assert.deepEqual(await pub.unblock(reader,{blockId:block.id,expectedRevision:1}),unblocked);
+  await reject(pub.read(reader,second.id),'publication_not_found'); // reverse block still active
+  await pub.unblock(owner,{blockId:reverse,expectedRevision:1});
+  assert.equal((await pub.read(reader,second.id)).id,second.id);
+  now++;
+  const reblocked=(await pub.block(reader,{postId:second.id,includeBlock:true})).block;
+  assert.equal(reblocked.id,block.id);assert.equal(reblocked.revision,3);
+  await reject(pub.unblock(reader,{blockId:block.id,expectedRevision:1}),'block_revision_conflict');
+  await pub.consent(reader,{version:'v1',accepted:false,expectedRevision:2});
+  assert.deepEqual((await pub.blocked(reader,{cursor:null,limit:10})).items,[reblocked]);
+  await pub.unblock(reader,{blockId:block.id,expectedRevision:3});
+  assert.equal((await pub.blocked(reader,{cursor:null,limit:10})).items.length,0);
+  await pub.consent(reader,{version:'v1',accepted:true,expectedRevision:3});
+  assert.equal((await pub.read(reader,second.id)).id,second.id);
+
   await pub.consent(owner,{version:'v1',accepted:false,expectedRevision:2});
   await reject(pub.read(other,second.id),'publication_not_found');
   const revoked=(await pub.mine(owner,{cursor:null,limit:10})).items;
