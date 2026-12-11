@@ -40,7 +40,7 @@ internal fun publicationLabel(state:PublicationState)=when(state){
 }
 internal fun publicationDate(at:Long)=DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")
     .withZone(ZoneId.of("Asia/Seoul")).format(Instant.ofEpochMilli(at))
-internal enum class CommunitySection(val label:String){FEED("피드"),COMPOSE("글 작성"),MINE("내 게시물")}
+internal enum class CommunitySection(val label:String){FEED("피드"),COMPOSE("글 작성"),MINE("내 게시물"),BLOCKS("차단 관리")}
 private data class PendingConsent(val revision:Long,val accepted:Boolean)
 
 @Composable internal fun CommunityButton(label:String,tag:String,enabled:Boolean,onClick:()->Unit){
@@ -87,6 +87,8 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
     var reporting by remember{mutableStateOf<CommunityPost?>(null)}
     var reason by remember{mutableStateOf<ReportReason?>(null)}
     var blocking by remember{mutableStateOf<CommunityPost?>(null)}
+    var blockedPage by remember{mutableStateOf<BlockedPage?>(null)}
+    var unblocking by remember{mutableStateOf<BlockedAuthor?>(null)}
     val locked=busy||outerBusy
     fun owner()=currentAccess.uid==access.uid&&currentAccess.currentUid()==access.uid&&currentAccount.registered&&
         "mediaPublication" in currentAccount.features&&!currentBusy
@@ -94,10 +96,10 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
     fun attachable()=readable()&&photos!=null&&photoReadAllowed(currentAccount)&&currentAccess.healthAllowed()
     fun clearVisible(){feed=null;viewed=null;choices=emptyList();attached=null;attachmentPreview=null;caption="";publicConsent=false;reporting=null;blocking=null}
     LaunchedEffect(account.accountRevision,account.communityConsent,account.photoConsent,account.features){
-        clearVisible();mine=null
+        clearVisible();mine=null;blockedPage=null;unblocking=null
         val pending=pendingConsent
         if(pending!=null&&account.accountRevision>=pending.revision&&account.communityConsent==pending.accepted)pendingConsent=null
-        if(!canReadCommunity(account))section=CommunitySection.MINE
+        if(!canReadCommunity(account)&&section!=CommunitySection.BLOCKS)section=CommunitySection.MINE
     }
     fun run(action:suspend()->Unit){
         if(busy||!owner())return
@@ -116,6 +118,9 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
     suspend fun loadMine(cursor:PublicationCursor?=null){
         check(owner());val page=client.mine(access.uid,cursor);check(owner());mine=page
     }
+    suspend fun loadBlocks(cursor:String?=null){
+        check(owner());val page=client.blocked(access.uid,cursor);check(owner());blockedPage=page
+    }
     BackHandler{if(!locked)onClose()}
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
         .verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -130,12 +135,33 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
         if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(notice.isNotBlank())Text(notice,modifier=Modifier.testTag("runtime_community_notice"))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            CommunitySection.entries.forEach{s->
+            CommunitySection.entries.filter{it!=CommunitySection.BLOCKS}.forEach{s->
                 FilterChip(selected=section==s,onClick={section=s;viewed=null;notice=""},enabled=!locked&&(s==CommunitySection.MINE||readable()),
                     label={Text(s.label)},modifier=Modifier.testTag("runtime_community_section_"+s.name.lowercase()))
             }
         }
+        CommunityButton("차단 사용자 관리","runtime_community_section_blocks",!locked&&owner()){
+            section=CommunitySection.BLOCKS;viewed=null;notice="";feed=null;blockedPage=null
+        }
         when(section){
+            CommunitySection.BLOCKS->{
+                Text("차단 사용자 관리",style=MaterialTheme.typography.titleLarge)
+                Text("본인이 차단한 작성자만 표시합니다. 계정 이름 대신 차단 관리용 식별번호와 차단 시각을 사용합니다.")
+                Text("상대방도 나를 차단한 경우에는 내 차단을 해제해도 서로의 게시물이 표시되지 않습니다.")
+                CommunityButton("차단 목록 확인","runtime_community_blocked_list",!locked&&owner()){run{
+                    blockedPage=null;loadBlocks()
+                }}
+                blockedPage?.let{page->
+                    if(page.items.isEmpty())Text(if(page.cursor==null)"현재 페이지에 차단한 작성자가 없습니다." else "이 페이지에는 활성 차단이 없습니다. 다음 목록을 확인하세요.")
+                    page.items.forEach{entry->key(entry.id){
+                        HorizontalDivider()
+                        Text(entry.label,style=MaterialTheme.typography.titleMedium)
+                        Text("차단 시각: "+publicationDate(entry.at))
+                        CommunityButton("차단 해제","runtime_community_unblock_"+entry.id,!locked&&owner()){unblocking=entry}
+                    }}
+                    page.cursor?.let{cursor->CommunityButton("차단 목록 다음 페이지","runtime_community_blocks_next",!locked&&owner()){run{loadBlocks(cursor)}}}
+                }
+            }
             CommunitySection.FEED->if(readable()){
                 CommunityButton("최신 피드 조회","runtime_community_feed",!locked){run{feed=null;loadFeed()}}
                 val page=feed
@@ -274,9 +300,19 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
     },enabled=!locked&&reason!=null,modifier=Modifier.testTag("runtime_community_confirm_report")){Text("신고 접수")}},
         dismissButton={TextButton(onClick={reporting=null;reason=null}){Text("취소")}})}
     blocking?.let{post->AlertDialog(onDismissRequest={blocking=null},title={Text("작성자 차단")},
-        text={Text("이 작성자와 서로의 게시물이 표시되지 않도록 차단합니다. 차단 해제 관리 화면은 별도로 제공할 예정입니다.")},
+        text={Text("이 작성자와 서로의 게시물이 표시되지 않도록 차단합니다. 차단 사용자 관리에서 나중에 해제할 수 있습니다.")},
         confirmButton={TextButton(onClick={blocking=null;run{
-            check(readable());client.block(access.uid,post.id);feed=null;viewed=null;loadFeed();notice="작성자 차단을 확인했습니다."
+            check(readable());val entry=client.block(access.uid,post.id);feed=null;viewed=null;blockedPage=null
+            notice=if(entry==null)"작성자 차단을 확인했습니다." else entry.label+" 차단을 확인했습니다. 차단 사용자 관리에서 확인하세요."
+            // Never leave a pre-block feed visible after a successful write.
         }},enabled=!locked,modifier=Modifier.testTag("runtime_community_confirm_block")){Text("차단")}},
         dismissButton={TextButton(onClick={blocking=null}){Text("취소")}})}
+    unblocking?.let{entry->AlertDialog(onDismissRequest={unblocking=null},title={Text("작성자 차단 해제")},
+        text={Text(entry.label+"에 대한 내 차단을 해제합니다. 상대방의 차단, 신고·숨김, 공개 동의 철회 상태에는 영향을 주지 않습니다.")},
+        confirmButton={TextButton(onClick={unblocking=null;run{
+            check(owner());client.unblock(access.uid,entry);check(owner())
+            blockedPage=null;feed=null;viewed=null
+            loadBlocks();notice="내 차단 해제를 확인했습니다."
+        }},enabled=!locked,modifier=Modifier.testTag("runtime_community_confirm_unblock")){Text("해제")}},
+        dismissButton={TextButton(onClick={unblocking=null}){Text("취소")}})}
 }
