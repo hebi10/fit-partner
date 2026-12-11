@@ -5,6 +5,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -171,6 +174,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
             CommunitySection.COMPOSE->if(readable()){
                 Text("게시물 작성",style=MaterialTheme.typography.titleLarge)
                 OutlinedTextField(caption,{caption=it.take(300);publicConsent=false},enabled=!locked,label={Text("공유할 글 (최대 300자)")},
+                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={focus.clearFocus();keyboard?.hide()}),
                     modifier=Modifier.fillMaxWidth().heightIn(min=96.dp).testTag("runtime_community_caption"))
                 Text(caption.length.toString()+"/300")
                 if(attachable()){
@@ -200,7 +204,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
                 }else Text("사진을 첨부하려면 비공개 사진 저장 동의와 건강정보 처리 동의가 필요합니다. 글만 제출할 수 있습니다.")
                 if(attached!=null)Text("선택한 변화 사진만 공개 대상으로 제출합니다. 사진의 비공개 메모는 공개되지 않습니다.")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Checkbox(publicConsent,{publicConsent=it},enabled=!locked,modifier=Modifier.testTag("runtime_community_public_consent"))
+                    Checkbox(publicConsent,{focus.clearFocus();keyboard?.hide();publicConsent=it},enabled=!locked,modifier=Modifier.testTag("runtime_community_public_consent"))
                     Text("선택한 글과 첨부 사진이 검토를 거쳐 다른 이용자에게 공개될 수 있음을 확인했습니다.")
                 }
                 CommunityButton("검토 요청 제출","runtime_community_submit",!locked&&publicConsent&&validCaption(caption.trim(),attached!=null)&&

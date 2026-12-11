@@ -27,7 +27,7 @@ class RuntimeCommunityScreenTest{
     private val access=RuntimeRecordAccess(uid,{uid},{true})
     private fun account(allowed:Boolean)=RuntimeAccountStatus(true,2,false,allowed,false,"trial_expired",null,1000,setOf("mediaPublication"),1)
     private fun ready(tag:String){compose.waitUntil(15000){compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()}}
-    private fun tap(tag:String){ready(tag);compose.onNodeWithTag(tag).performScrollTo().performClick()}
+    private fun tap(tag:String){ready(tag);compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()}
     @Test fun postMustBeExplicitlyConfirmedAndShownAsPending(){
         val id="a".repeat(64);val submissions=AtomicInteger()
         val transport=object:RuntimeTransport{
@@ -48,9 +48,16 @@ class RuntimeCommunityScreenTest{
         }}}
         tap("runtime_community_section_compose")
         compose.onNodeWithTag("runtime_community_submit").assertIsNotEnabled()
-        compose.onNodeWithTag("runtime_community_caption").performScrollTo().performTextInput("합성 운동")
+        val input=compose.onNodeWithTag("runtime_community_caption")
+        input.performScrollTo().performTextInput("합성 운동")
+        input.assertTextContains("합성 운동",substring=true)
+        input.performImeAction()
+        compose.waitUntil(15000){compose.onAllNodes(hasTestTag("runtime_community_caption") and isNotFocused()).fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithTag("runtime_community_submit").assertIsNotEnabled()
-        tap("runtime_community_public_consent");tap("runtime_community_submit")
+        tap("runtime_community_public_consent")
+        compose.onNodeWithTag("runtime_community_public_consent").assertIsOn()
+        compose.onNodeWithTag("runtime_community_submit").assertIsEnabled()
+        tap("runtime_community_submit")
         compose.waitUntil(15000){submissions.get()==1&&compose.onAllNodesWithText("검토 대기",substring=false).fetchSemanticsNodes().isNotEmpty()}
         assertEquals(1,submissions.get())
     }
