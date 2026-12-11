@@ -41,9 +41,10 @@ class MainActivity : ComponentActivity() {
                 val billing=remember(gateway){PlatformBilling.create(applicationContext,gateway)}
                 val photos=remember(gateway){PlatformRuntime.photos(gateway)}
                 val community=remember(gateway){PlatformRuntime.community(gateway)}
+                val sync=remember(gateway){PlatformRuntime.recordSync(gateway)}
                 val account=state.runtimeAccount
                 if (state.runtimeHome && account!=null) {
-                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient.takeUnless{state.offline},nutritionClient.takeUnless{state.offline},billing.takeUnless{state.offline},photos.takeUnless{state.offline},community.takeUnless{state.offline},state.offline),onEditProfile=model::editProfile,
+                    FitPartnerApp(runtimeHome=RuntimeHome(state.draft,account,model.recordAccess(),planClient.takeUnless{state.offline},nutritionClient.takeUnless{state.offline},billing.takeUnless{state.offline},photos.takeUnless{state.offline},community.takeUnless{state.offline},state.offline,sync.takeUnless{state.offline}),onEditProfile=model::editProfile,
                         onRefreshAccount=model::refreshAccount,onLogout=model::signOut,accountRefreshing=state.saving,accountError=state.serverError)
                 } else if (BuildConfig.DEBUG && preview) {
                     FitPartnerApp()

@@ -3,6 +3,9 @@ import com.haebi.fitpartner.BuildConfig
 import com.haebi.fitpartner.onboarding.AuthGateway
 
 object PlatformRuntime {
+    fun recordSync(auth:AuthGateway):com.haebi.fitpartner.records.RuntimeRecordSyncClient? =
+        if(!auth.available || !auth.production) null
+        else com.haebi.fitpartner.records.RuntimeRecordSyncClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))
     fun community(auth:AuthGateway):com.haebi.fitpartner.community.RuntimeCommunityClient? =
         if(!auth.available || !auth.production) null
         else com.haebi.fitpartner.community.RuntimeCommunityClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))

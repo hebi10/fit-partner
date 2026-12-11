@@ -44,7 +44,12 @@ enum class RuntimeRoute(val method:String,val path:String) {
     COMMUNITY_ROLE("POST","/v1/community-media/role"),
     COMMUNITY_QUEUE("POST","/v1/community-media/queue"),
     COMMUNITY_REVIEW_READ("POST","/v1/community-media/review-read"),
-    COMMUNITY_REVIEW("POST","/v1/community-media/review")
+    COMMUNITY_REVIEW("POST","/v1/community-media/review"),
+    RECORDS_STATUS("POST","/v1/records/status"),
+    RECORDS_CONSENT("POST","/v1/records/consent"),
+    RECORDS_READ("POST","/v1/records/read"),
+    RECORDS_WRITE("POST","/v1/records/write"),
+    RECORDS_ERASE("POST","/v1/records/erase")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
@@ -94,7 +99,7 @@ class RuntimeHttpsClient(
                 if(body!=null){
                     val bytes=body.toString().toByteArray(Charsets.UTF_8)
                     // Larger JSON is restricted to the authenticated, bounded image upload route.
-                    val limit=if(route==RuntimeRoute.MEDIA_UPLOAD)MEDIA_JSON_LIMIT else 64*1024
+                    val limit=when(route){RuntimeRoute.MEDIA_UPLOAD->MEDIA_JSON_LIMIT;RuntimeRoute.RECORDS_WRITE->com.haebi.fitpartner.records.SYNC_HTTP_LIMIT;else->64*1024}
                     require(bytes.size<=limit)
                     connection.doOutput=true
                     connection.setRequestProperty("Content-Type","application/json; charset=utf-8")

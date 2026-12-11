@@ -8,6 +8,7 @@ export function accountStatus(account,owner,{billing,features={},now}){
  if(!validInt(now,0,Number.MAX_SAFE_INTEGER))fail(503,'invalid_clock');
  const flags={profile:features.profile===true,planGeneration:features.profile===true&&features.planGeneration===true,reportSelection:features.reportSelection===true,
    mealText:features.profile===true&&features.mealText===true,
+   recordSync:features.profile===true&&features.recordSync===true,
    billingRefresh:features.billingRefresh===true,billingPurchase:features.profile===true&&features.billingRefresh===true&&features.billingPurchase===true,privateMedia:features.privateMedia===true,
    mediaPublication:features.privateMedia===true&&features.mediaPublication===true,
    mealPhoto:features.privateMedia===true&&features.mealPhoto===true};

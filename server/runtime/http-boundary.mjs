@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {PolicyError} from '../core/policy.mjs';
 import {MAX_IMAGE_BYTES} from './private-image.mjs';
+import {SYNC_HTTP_LIMIT} from './record-sync.mjs';
 
 const routes=new Map([
  ['/v1/profile',new Set(['GET','POST'])],['/v1/account/status',new Set(['GET'])],['/v1/plans/current',new Set(['GET'])],['/v1/billing/config',new Set(['GET'])],
@@ -8,6 +9,7 @@ const routes=new Map([
  '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list',
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
+ '/v1/records/status','/v1/records/consent','/v1/records/read','/v1/records/write','/v1/records/erase',
  '/v1/community-media/report','/v1/community-media/block','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
 ]);
 const MAX_JSON=64*1024,MAX_UPLOAD=Math.ceil(MAX_IMAGE_BYTES/3)*4+8192,MAX_RESPONSE=MAX_UPLOAD;
@@ -63,7 +65,7 @@ export function createRuntimeHttpHandler({runtime,verifyIdentity,maxInflight=8}=
    const headers=safeCredentials(req);
    await verifyIdentity(headers);
    if(req.method==='GET'&&(req.headers['transfer-encoding']!==undefined||Number(req.headers['content-length']??0)>0))fail(400,'unexpected_body');
-   const body=req.method==='POST'?await readBody(req,req.url==='/v1/media/upload'?MAX_UPLOAD:MAX_JSON):undefined;
+   const body=req.method==='POST'?await readBody(req,req.url==='/v1/media/upload'?MAX_UPLOAD:req.url==='/v1/records/write'?SYNC_HTTP_LIMIT:MAX_JSON):undefined;
    const data=await runtime({method:req.method,path:req.url,headers,body});
    respond(res,200,data);
   }catch(e){

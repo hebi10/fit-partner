@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {initializeApp,deleteApp} from 'firebase-admin/app';
+import {getFirestore} from 'firebase-admin/firestore';
+import {DEMO_PROJECT,assertDemoEnvironment} from '../core/firebase-demo-ledger.mjs';
+import {RuntimeRecordSync} from '../runtime/record-sync.mjs';
+import {ownerKey} from '../runtime/runtime-contract.mjs';
+assertDemoEnvironment();
+const app=initializeApp({projectId:DEMO_PROJECT},'record-sync-fixture');
+const db=getFirestore(app,'record-sync-fixture');
+const a='fixture-backup-owner',b='fixture-backup-other';
+const account=uid=>db.doc('runtimeAccounts/'+ownerKey(uid));
+const backup=uid=>db.doc('runtimeRecordBackups/'+ownerKey(uid));
+const key=randomBytes(32);
+const entries=[{kind:'checkin',id:'2026-12-11',value:JSON.stringify({schema:1,date:'2026-12-11',zone:'Asia/Seoul',weight:71000,sleep:null,condition:3,water:0})}];
+const request=(meta,items=entries)=>({expectedAccountRevision:meta.accountRevision,expectedRevision:meta.revision,expectedEpoch:meta.epoch,entries:items});
+const reject=(p,code)=>assert.rejects(p,e=>e.code===code);
+test('encrypted owner backup, CAS, concurrent writes, consent withdrawal, erase epoch and integrity',{timeout:120000},async()=>{
+ try{
+  for(const uid of [a,b])await account(uid).set({ownerKey:ownerKey(uid),revision:1,active:true,adultConfirmed:true,termsAccepted:true,
+   privacyAccepted:true,healthDataAccepted:true,externalAiAccepted:false,consentVersion:'v1'});
+  const sync=new RuntimeRecordSync(db,{keyVersion:'fixture-v1',readKey:async v=>{assert.equal(v,'fixture-v1');return key}});
+  const initial=await sync.status(a);assert.deepEqual(initial,{consent:false,accountRevision:1,revision:0,epoch:0,exists:false,count:0});
+  await reject(sync.read(a),'record_backup_consent_required');
+  await reject(sync.write(a,request(initial)),'record_backup_consent_required');
+  const consent=await sync.consent(a,{version:'v1',accepted:true,expectedRevision:1});
+  assert.equal(consent.accountRevision,2);
+  const saved=await sync.write(a,request(consent));assert.equal(saved.revision,1);assert.equal(saved.count,1);
+  assert.deepEqual((await sync.read(a)).entries,entries);
+  const doc=(await backup(a).get()).data();
+  assert.ok(Buffer.isBuffer(doc.ciphertext));assert.ok(!doc.ciphertext.includes(Buffer.from('71000')));
+  assert.equal(Object.hasOwn(doc,'entries'),false);
+  await reject(sync.write(a,request(consent)),'record_backup_changed');
+  const other=await sync.consent(b,{version:'v1',accepted:true,expectedRevision:1});
+  assert.deepEqual((await sync.read(b)).entries,[]);
+  await reject(sync.write(b,request(saved)),'record_backup_changed');
+  const deleted=entries.map(e=>({...e,value:null}));
+  const race=await Promise.allSettled([sync.write(a,request(saved,deleted)),sync.write(a,request(saved,entries))]);
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(race.filter(x=>x.status==='rejected'&&x.reason.code==='record_backup_changed').length,1);
+  const latest=await sync.read(a);assert.equal(latest.revision,2);
+  const revoked=await sync.consent(a,{version:'v1',accepted:false,expectedRevision:2});
+  assert.equal(revoked.consent,false);assert.equal(revoked.exists,true);
+  await reject(sync.read(a),'record_backup_consent_required');
+  await reject(sync.write(a,request(latest)),'record_backup_consent_required');
+  const erased=await sync.erase(a,{expectedRevision:2,expectedEpoch:0});
+  assert.equal(erased.exists,false);assert.equal(erased.epoch,1);assert.equal(erased.revision,3);
+  assert.equal(Object.hasOwn((await backup(a).get()).data(),'ciphertext'),false);
+  const enabled=await sync.consent(a,{version:'v1',accepted:true,expectedRevision:3});
+  await reject(sync.write(a,request(saved)),'record_backup_changed');
+  const fresh=await sync.write(a,request(enabled));
+  const row=(await backup(a).get()).data(),changed=Buffer.from(row.ciphertext);changed[0]^=1;
+  await backup(a).update({ciphertext:changed});
+  await reject(sync.read(a),'record_backup_unavailable');
+  // Even unreadable data can be erased, without a key read.
+  const erasedAgain=await sync.erase(a,{expectedRevision:fresh.revision,expectedEpoch:fresh.epoch});
+  assert.equal(erasedAgain.epoch,2);assert.equal(erasedAgain.exists,false);
+  assert.equal((await sync.status(b)).revision,other.revision);
+  await account(a).update({healthDataAccepted:false,revision:5,recordSyncConsent:false});
+  assert.equal((await sync.status(a)).consent,false);
+  await reject(sync.consent(a,{version:'v1',accepted:true,expectedRevision:5}),'record_backup_consent_required');
+ }finally{key.fill(0);await db.terminate();await deleteApp(app)}
+});
