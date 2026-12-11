@@ -57,14 +57,26 @@ if debug_manifest.exists():
     assert "FP_RUNTIME_ENABLED" in release_auth
     release_transport = (root / "app/src/main/java/com/haebi/fitpartner/runtime/RuntimeHttpsClient.kt").read_text()
     assert "HttpsURLConnection" in release_transport and "instanceFollowRedirects = false" in release_transport
-# Billing SDK is debug-only until production verification and release approval.
+# FP-12E: release candidate compiles the pinned SDK, but ordinary builds cannot buy.
+# One reviewed entry point only; client acknowledgement/consumption remain forbidden.
 billing_gradle = (root / "app/build.gradle.kts").read_text()
 if "libs.play.billing" in billing_gradle:
     assert "debugImplementation(libs.play.billing)" in billing_gradle
-    assert not re.search(r"(?im)^\s*(?:implementation|releaseImplementation)\s*\(.*libs\.play\.billing", billing_gradle)
+    assert "releaseImplementation(libs.play.billing)" in billing_gradle
+    assert not re.search(r"(?im)^\s*implementation\s*\(.*libs\.play\.billing", billing_gradle)
+    assert 'providers.gradleProperty("fpPlayBillingEnabled").orElse("false")' in billing_gradle
+    assert 'require(fpRuntimeEnabled == "true" && fpBillingProductId.isNotBlank() && fpBillingBasePlanId.isNotBlank())' in billing_gradle
+    candidate = root / "app/src/release/java/com/haebi/fitpartner/billing/PlayRuntimeBilling.kt"
     for source in (root / "app/src").rglob("*.kt"):
         if "/androidTest/" not in source.as_posix() and "/test/" not in source.as_posix():
-            assert not re.search(r"\b(?:launchBillingFlow|acknowledgePurchase|consumeAsync)\s*\(", source.read_text(encoding="utf-8")), "Unapproved real purchase path"
+            content = source.read_text(encoding="utf-8")
+            assert not re.search(r"\b(?:acknowledgePurchase|consumeAsync)\s*\(", content), "Client acknowledgement/consume forbidden"
+            launches = re.findall(r"\blaunchBillingFlow\s*\(", content)
+            if launches:
+                assert source == candidate and len(launches) == 1, "Unreviewed purchase entry point"
+                assert "BuildConfig.FP_PLAY_BILLING_ENABLED" in content and "config.purchaseAllowed" in content
+                assert "setObfuscatedAccountId(config.accountDigest)" in content
+    assert candidate.is_file()
 catalog = tomllib.loads((root / "gradle/libs.versions.toml").read_text())
 for version in catalog["versions"].values():
     assert re.fullmatch(r"\d+(?:\.\d+)+", version), "Floating or prerelease version"
