@@ -34,7 +34,15 @@ export class RuntimeReportLedger{
     if(r.ownerKey!==owner||r.reportId!==id||r.ready!==true||!validInt(r.revision,1))fail(404,'report_not_found');
     return {revision:r.revision,period:periodKey(r.periodKey),facts:normalizeFactIds(r.factIds)};
   }
-  async reserve(uid,input){
+  async reserveLocal(uid,input){
+    if(!exact(input,['periodKey','factIds','requestKey'])||!requestKey(input.requestKey))fail(400,'invalid_local_report_request');
+    const period=periodKey(input.periodKey),facts=normalizeFactIds(input.factIds);
+    // These IDs describe device-calculated fact availability, not server-verified measurements.
+    const reportId='local-'+digest(['local-report-v1',period,facts]);
+    return this.#reserve(uid,{reportId,requestKey:input.requestKey},{period,facts});
+  }
+  async reserve(uid,input){return this.#reserve(uid,input,null)}
+  async #reserve(uid,input,local){
     if(!exact(input,['reportId','requestKey'])||typeof input.reportId!=='string'||!REPORT_ID.test(input.reportId)||!requestKey(input.requestKey))fail(400,'invalid_report_request');
     const owner=ownerKey(uid),id=digest([owner,input.requestKey]),accountRef=this.#account(owner),reportRef=this.#report(owner,input.reportId),requestRef=this.#request(id);
     return this.#db.runTransaction(async tx=>{
@@ -42,12 +50,14 @@ export class RuntimeReportLedger{
       const [a,r,prior]=await Promise.all([tx.get(accountRef),tx.get(reportRef),tx.get(requestRef)]);
       const account=a.exists?a.data():null;
       const access=readAccess(account,owner,now,this.#billing);
-      const report=this.#reportFacts(r,owner,input.reportId);
+      const report=local&&!r.exists?{revision:1,period:local.period,facts:local.facts}:this.#reportFacts(r,owner,input.reportId);
+      if(local&&r.exists&&(r.data().source!=='device_fact_availability'||report.period!==local.period||
+          JSON.stringify(report.facts)!==JSON.stringify(local.facts)))fail(409,'report_context_changed');
       if(access.tier==='trial'&&!report.period.startsWith('week:'))fail(403,'trial_weekly_report_only');
       const fingerprint=digest([input.reportId,report.revision,report.period,report.facts,account.revision]);
       if(prior.exists){
         const old=prior.data();
-        if(old.owner!==owner||old.fingerprint!==fingerprint)fail(409,'idempotency_conflict');
+        if(old.owner!==owner||(old.operation!==undefined&&old.operation!=='report')||old.fingerprint!==fingerprint||(local&&!r.exists))fail(409,'idempotency_conflict');
         return {id,status:old.status,replay:true,...(old.status==='settled'&&Array.isArray(old.factIds)?{factIds:old.factIds}:{})};
       }
       const ownerRef=this.#owner(owner),usageRef=this.#usage(owner,access.window),periodRef=this.#period(owner,report.period),globalRef=this.#global(),monthlyRef=this.#monthly(now);
@@ -62,8 +72,10 @@ export class RuntimeReportLedger{
       const reserved=estimatedCost(this.#pricing,this.#pricing.inputCeiling,this.#pricing.outputLimit);
       if(usage.count>=access.maxReports||sum(sum(usage.spent,usage.reserved),reserved)>access.budget||
           sum(sum(monthly.spent,global.outstanding),reserved)>this.#pricing.globalMonthlyBudgetMilliKrw)fail(429,'budget_or_quota_limit');
-      const row={owner,reportId:input.reportId,reportRevision:report.revision,accountRevision:account.revision,
+      const row={operation:'report',owner,reportId:input.reportId,reportRevision:report.revision,accountRevision:account.revision,
         period:report.period,window:access.window,fingerprint,pricing:this.#pricing,reserved,status:'reserved',createdAt:now};
+      if(local&&!r.exists)tx.set(reportRef,{ownerKey:owner,reportId:input.reportId,ready:true,revision:1,
+        periodKey:report.period,factIds:report.facts,source:'device_fact_availability',createdAt:now});
       tx.set(requestRef,row);
       tx.set(ownerRef,{active:id});
       tx.set(usageRef,{...usage,reserved:sum(usage.reserved,reserved),count:sum(usage.count,1)});
@@ -123,9 +135,9 @@ export function createReportAiHandler({enabled=false,verifyIdentity,ledger,provi
   if(typeof verifyIdentity!=='function'||typeof ledger?.reserve!=='function'||typeof provider!=='function')throw Error('Runtime dependencies required');
   return async ({method,path,headers,body})=>{
     if(enabled!==true)fail(503,'ai_provider_disabled');
-    if(method!=='POST'||path!=='/v1/ai/report-selection')fail(404,'unknown_ai_route');
+    if(method!=='POST'||!['/v1/ai/report-selection','/v1/ai/local-report'].includes(path))fail(404,'unknown_ai_route');
     const uid=await verifyIdentity(headers);
-    const reserved=await ledger.reserve(uid,body);
+    const reserved=await (path==='/v1/ai/local-report'?ledger.reserveLocal(uid,body):ledger.reserve(uid,body));
     if(reserved.replay)return {status:reserved.status,replay:true,...(reserved.factIds?{factIds:reserved.factIds}:{})};
     let result;
     try{result=await provider(reserved.allowedFactIds,reserved.pricing)}
