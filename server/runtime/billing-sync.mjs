@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {ownerKey,digest,exact,validInt,validateBillingConfig,fail} from './runtime-contract.mjs';
 import {classifyVerifiedPlay} from '../core/subscription-policy.mjs';
+import {eligibleForAcknowledgement} from './play-acknowledgement.mjs';
 
 const isDigest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const validToken=v=>typeof v==='string'&&v.length>=16&&v.length<=4096&&/^[A-Za-z0-9._~:+/-]+$/.test(v);
@@ -10,11 +11,12 @@ const fields=['packageName','productId','basePlanId','accountDigest','tokenDiges
  * Not a purchase initiation/acknowledgement or background RTDN listener.
  */
 export class RuntimeBillingSync{
-  #db;#read;#billing;#clock;
-  constructor(db,{enabled=false,reader,billing,clock=()=>Date.now()}){
+  #db;#read;#billing;#clock;#ack;
+  constructor(db,{enabled=false,reader,billing,acknowledge=null,clock=()=>Date.now()}){
     if(enabled!==true)fail(503,'billing_sync_disabled');
     if(typeof db?.runTransaction!=='function'||typeof db?.doc!=='function'||typeof reader!=='function')throw Error('Runtime billing dependencies required');
-    this.#db=db;this.#read=reader;this.#billing=validateBillingConfig(billing);this.#clock=clock;
+    if(acknowledge!==null&&typeof acknowledge!=='function')throw Error('Invalid acknowledgement adapter');
+    this.#db=db;this.#read=reader;this.#billing=validateBillingConfig(billing);this.#clock=clock;this.#ack=acknowledge;
   }
   #account(owner){return this.#db.doc('runtimeAccounts/'+owner)}
   #binding(token){if(!isDigest(token))fail(502,'invalid_purchase_binding');return this.#db.doc('runtimePurchaseBindings/'+token)}
@@ -24,9 +26,39 @@ export class RuntimeBillingSync{
     const priorAccount=await accountRef.get();
     if(!priorAccount.exists||priorAccount.data().ownerKey!==owner||priorAccount.data().active!==true)fail(403,'account_required');
     const config={...this.#billing,accountDigest:owner};
-    const verified=await this.#read(body.purchaseToken,config);
-    const snapshot=Object.fromEntries(fields.filter(k=>Object.hasOwn(verified.snapshot??{},k)).map(k=>[k,verified.snapshot[k]]));
-    if(!isDigest(snapshot.tokenDigest)||snapshot.tokenDigest!==createHash('sha256').update(body.purchaseToken,'utf8').digest('hex')||snapshot.accountDigest!==owner)fail(403,'purchase_binding_mismatch');
+    const read=async()=>{
+      const verified=await this.#read(body.purchaseToken,config);
+      const snapshot=Object.fromEntries(fields.filter(k=>Object.hasOwn(verified.snapshot??{},k)).map(k=>[k,verified.snapshot[k]]));
+      if(!isDigest(snapshot.tokenDigest)||snapshot.tokenDigest!==createHash('sha256').update(body.purchaseToken,'utf8').digest('hex')||snapshot.accountDigest!==owner)fail(403,'purchase_binding_mismatch');
+      return snapshot;
+    };
+    const snapshot=await read();
+    const result=await this.#persist(owner,snapshot,config);
+    if(this.#ack===null||result.state!=='acknowledgement_required'||!eligibleForAcknowledgement(snapshot,config,this.#clock()))return result;
+    if(!await this.#claimAck(owner,snapshot,config))return result;
+    // Even a failed/ambiguous acknowledgement may have succeeded remotely. Only a fresh GET can decide.
+    try{await this.#ack(body.purchaseToken,config,snapshot)}catch{/* No blind write retry. */}
+    const latest=await read();
+    return this.#persist(owner,latest,config);
+  }
+  async #claimAck(owner,snapshot,config){
+    const tokenRef=this.#binding(snapshot.tokenDigest),accountRef=this.#account(owner);
+    return this.#db.runTransaction(async tx=>{
+      const now=this.#clock(),[a,t]=await Promise.all([tx.get(accountRef),tx.get(tokenRef)]);
+      const account=a.exists?a.data():null,token=t.exists?t.data():null;
+      if(!account||account.active!==true||account.ownerKey!==owner||!token||token.owner!==owner||token.replaced===true||
+         token.fingerprint!==digest(snapshot)||!eligibleForAcknowledgement(snapshot,config,now))return false;
+      const current=account.paid?.tokenDigest;
+      if(current!==snapshot.tokenDigest&&current!==snapshot.linkedTokenDigest)return false;
+      if(account.billingInvalidated===true&&snapshot.verifiedAt<=account.billingInvalidatedAt)return false;
+      // Bound concurrent attempts. After uncertainty the caller must query Play again before a later attempt.
+      if(validInt(token.ackAttemptAt,0,Number.MAX_SAFE_INTEGER)&&now-token.ackAttemptAt<120000)return false;
+      tx.set(tokenRef,{...token,ackAttemptAt:now});
+      return true;
+    });
+  }
+  async #persist(owner,snapshot,config){
+    const accountRef=this.#account(owner);
     const initialDecision=classifyVerifiedPlay(snapshot,config,this.#clock());
     if(initialDecision.state==='verification_required')fail(409,'billing_reverification_required');
     const tokenRef=this.#binding(snapshot.tokenDigest);
@@ -53,7 +85,7 @@ export class RuntimeBillingSync{
       if(token&&token.verifiedAt===snapshot.verifiedAt&&current===snapshot.tokenDigest&&account.billingInvalidated!==true&&digest(account.paid)===fingerprint)
         return {state:decision.state,verifiedUntil:decision.expiresAt??null,replay:true};
       const switchCurrent=!current||current===snapshot.tokenDigest||decision.aiAllowed;
-      tx.set(tokenRef,{owner,verifiedAt:snapshot.verifiedAt,fingerprint,replaced:false});
+      tx.set(tokenRef,{owner,verifiedAt:snapshot.verifiedAt,fingerprint,replaced:false,...(token?.ackAttemptAt!==undefined?{ackAttemptAt:token.ackAttemptAt}:{})});
       if(switchCurrent){
         if(!validInt(account.revision,1)||!validInt(account.revision+1,1))fail(503,'account_integrity_error');
         if(current&&current!==snapshot.tokenDigest&&linkedRef)tx.set(linkedRef,{...linked,replaced:true});

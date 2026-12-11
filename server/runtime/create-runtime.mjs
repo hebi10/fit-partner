@@ -3,6 +3,8 @@ import {createPlaySubscriptionReader} from '../core/play-subscription-reader.mjs
 import {createOpenAiReportProvider} from './openai-report.mjs';
 import {RuntimeReportLedger,createReportAiHandler} from './report-ledger.mjs';
 import {RuntimeBillingSync,createBillingRefreshHandler} from './billing-sync.mjs';
+import {createPlayAcknowledgement} from './play-acknowledgement.mjs';
+import {billingConfigFor} from './billing-config.mjs';
 import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profile.mjs';
 import {fail} from './runtime-contract.mjs';
 import {RuntimeRateLimiter} from './rate-limit.mjs';
@@ -50,9 +52,11 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     report=createReportAiHandler({enabled:true,verifyIdentity:gated('report'),ledger:new RuntimeReportLedger(db,{pricing,billing,clock}),
       provider:createOpenAiReportProvider({enabled:true,pricing,getApiKey:secrets?.readOpenAiKey})});
   }
+  if(features.billingPurchase===true&&(!profile||features.billingRefresh!==true))fail(503,'billing_purchase_config_required');
   if(features.billingRefresh===true){
     const reader=createPlaySubscriptionReader({getAccessToken:play?.getAccessToken,getRevocationStatus:play?.getRevocationStatus,clock});
-    billingRefresh=createBillingRefreshHandler({verifyIdentity:gated('billing'),sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,clock})});
+    const acknowledge=features.billingPurchase===true?createPlayAcknowledgement({enabled:true,getAccessToken:play?.getAccessToken,clock}):null;
+    billingRefresh=createBillingRefreshHandler({verifyIdentity:gated('billing'),sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,acknowledge,clock})});
   }
   let privateMedia=null,publication=null,meal=null;
   if(features.privateMedia===true){
@@ -120,6 +124,11 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     if(request?.path==='/v1/ai/report-selection'||request?.path==='/v1/ai/local-report'){
       if(!report)fail(503,'ai_provider_disabled');
       return report(request);
+    }
+    if(request?.path==='/v1/billing/config'){
+      if(!profile||!billingRefresh)fail(503,'billing_sync_disabled');
+      if(request.method!=='GET')fail(404,'unknown_route');
+      return billingConfigFor(db,await gated('billing')(request.headers),{billing,features,now:clock()});
     }
     if(request?.path==='/v1/billing/refresh'){
       if(!billingRefresh)fail(503,'billing_sync_disabled');
