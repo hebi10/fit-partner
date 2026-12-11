@@ -105,7 +105,13 @@ export class RuntimePrivateMedia{
   // Include hidden staging/deletion state so the owner can inspect and retry a deletion.
   const results=await this.#db.collection('runtimePhotos').where('owner','==',owner).where('state','in',['staging','ready','deleting']).limit(101).get();
   if(results.size>100)fail(503,'photo_capacity_integrity_error');
-  return results.docs.map(d=>publicPhoto(d.data())).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  let mayRead=false;
+  try{assertPhotoAccount(account,owner,{read:true});mayRead=true}catch{/* deletion metadata remains available */}
+  return results.docs.map(d=>{
+    const photo=publicPhoto(d.data());
+    if(!mayRead)delete photo.memo;
+    return photo;
+  }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
  }
  async remove(uid,id,expectedRevision){
   if(!validInt(expectedRevision,1))fail(400,'invalid_photo_revision');

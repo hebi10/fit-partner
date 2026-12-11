@@ -31,6 +31,9 @@ internal object PhotoSanitizer{
     data class Sanitized(val png:ByteArray,val width:Int,val height:Int)
     fun sanitize(source:InputStream):Sanitized{
         val bytes=readBounded(source,MAX_INPUT)
+        return try{sanitizeBytes(bytes)}finally{bytes.fill(0)}
+    }
+    private fun sanitizeBytes(bytes:ByteArray):Sanitized{
         require(bytes.isNotEmpty())
         val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
         BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
@@ -61,13 +64,14 @@ internal object PhotoSanitizer{
             val output=ByteArrayOutputStream()
             check(scaled.compress(Bitmap.CompressFormat.PNG,100,output))
             val png=output.toByteArray()
-            require(png.size<=MAX_PNG){"Sanitized copy exceeds limit"}
+            require(png.size in 45..MAX_PNG){"Sanitized copy exceeds limit"}
+            // The shared server accepts only noninterlaced RGB/RGBA 8-bit PNG.
+            require(png[24].toInt()==8&&png[25].toInt() in setOf(2,6)&&png[28].toInt()==0){"Unsupported sanitized PNG"}
             return Sanitized(png,scaled.width,scaled.height)
         }finally{
             if(scaled!==oriented&&scaled!==decoded)scaled.recycle()
             if(oriented!==decoded)oriented.recycle()
             decoded.recycle()
-            bytes.fill(0)
         }
     }
 }

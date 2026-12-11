@@ -105,7 +105,9 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
     LaunchedEffect(account.accountRevision,account.photoConsent,account.aiConsent,account.features,account.serviceState){
         val change=consentChange
         if(change!=null&&account.accountRevision>=change.revision&&account.photoConsent==change.accepted)consentChange=null
-        if(!photoReadAllowed(account)||!access.healthAllowed())clearImages()
+        if(!photoReadAllowed(account)||!access.healthAllowed()){
+            clearImages();rows=rows.map{it.copy(memo="")}
+        }
         else if(!mealPhotoAllowed(account))clearEstimate()
     }
     suspend fun load(){
