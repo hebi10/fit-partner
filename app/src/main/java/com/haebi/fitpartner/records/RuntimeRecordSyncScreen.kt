@@ -72,11 +72,12 @@ private fun syncDescription(entry:SyncEntry):String{
     var consentDialog by remember{mutableStateOf<Boolean?>(null)}
     var eraseDialog by remember{mutableStateOf(false)}
     var applyDialog by remember{mutableStateOf(false)}
+    var showChanges by remember{mutableStateOf(false)}
     val locked=busy||outerBusy
     fun owner()=latestAccess.uid==access.uid&&latestAccess.currentUid()==access.uid&&latestAccount.registered&&
         "recordSync" in latestAccount.features&&!latestBusy
     fun allowed()=owner()&&latestAccess.healthAllowed()
-    fun clearPreview(){preview=null;choices=emptyMap();applyDialog=false}
+    fun clearPreview(){preview=null;choices=emptyMap();applyDialog=false;showChanges=false}
     LaunchedEffect(account.accountRevision,account.features){meta=null;clearPreview()}
     fun run(action:suspend()->Unit){
         if(busy||!owner())return
@@ -127,10 +128,18 @@ private fun syncDescription(entry:SyncEntry):String{
             Text("동기화 미리보기",style=MaterialTheme.typography.titleLarge)
             Text("이 기기 "+value.local.bundle.live.size+"개 · 서버 "+value.remote.bundle.live.size+"개")
             val before=value.local.bundle.entries.associateBy{it.key}
-            val after=value.merged.filter{it.value!=null}.associateBy{it.key}
-            val changed=value.merged.count{e->e.value!=before[e.key]?.value}
-            Text("충돌 없이 합칠 수 있는 변경 "+changed+"개 · 충돌 "+value.conflicts.size+"개",
+            val remoteBefore=value.remote.bundle.entries.associateBy{it.key}
+            val changed=value.merged.filter{e->e.value!=before[e.key]?.value||e.value!=remoteBefore[e.key]?.value}
+            Text("충돌 없이 합칠 수 있는 변경 "+changed.size+"개 · 충돌 "+value.conflicts.size+"개",
                 modifier=Modifier.testTag("runtime_sync_conflicts"))
+            if(changed.isNotEmpty()){
+                SyncButton(if(showChanges)"변경 항목 접기" else "변경 항목 상세 확인","runtime_sync_changes",!locked){showChanges=!showChanges}
+                if(showChanges)changed.forEach{e->key(e.key){
+                    Text(kindLabel(e.key.kind)+" · "+if(e.value==null)"삭제 표시" else syncDescription(e))
+                    if(e.value!=before[e.key]?.value)Text("이 기기에도 반영")
+                    if(e.value!=remoteBefore[e.key]?.value)Text("서버에도 반영")
+                }}
+            }
             if(value.remote.meta.epoch!=(value.local.baseline?.epoch?:0L))
                 Text("서버 백업 삭제 이력이 확인됐습니다. 이전 기기 기록은 직접 선택하지 않으면 다시 올리지 않습니다.")
             value.conflicts.forEachIndexed{i,c->key(c.key){
@@ -171,7 +180,7 @@ private fun syncDescription(entry:SyncEntry):String{
         confirmButton={TextButton(onClick={
             consentDialog=null;val expected=meta?:return@TextButton
             clearPreview()
-            run{val result=client.consent(access.uid,expected,accepted);check(owner());meta=result;notice="백업 동의 상태를 저장했습니다."}
+            run{val result=client.consent(access.uid,expected,accepted);check(owner());meta=result;notice="백업 동의 상태를 저장했습니다.";refresh()}
         },enabled=!locked,modifier=Modifier.testTag("runtime_sync_confirm_consent")){Text(if(accepted)"동의" else "철회")}},
         dismissButton={TextButton(onClick={consentDialog=null}){Text("취소")}})}
     if(eraseDialog)AlertDialog(onDismissRequest={eraseDialog=false},title={Text("서버 백업 전체 삭제")},
@@ -192,7 +201,12 @@ private fun syncDescription(entry:SyncEntry):String{
                 check(allowed()&&repo.localSyncSnapshot()==value.local)
                 val result=if(desired==value.remote.bundle){
                     val latest=client.status(access.uid);check(latest==value.remote.meta);latest
-                }else client.write(access.uid,value.remote.meta,desired)
+                }else{
+                    val written=client.write(access.uid,value.remote.meta,desired)
+                    check(allowed())
+                    check(client.status(access.uid)==written)
+                    written
+                }
                 check(allowed())
                 if(result.exists)repo.applySync(value.local,result,desired)
                 else check(desired.entries.isEmpty()&&value.local.bundle.entries.isEmpty())

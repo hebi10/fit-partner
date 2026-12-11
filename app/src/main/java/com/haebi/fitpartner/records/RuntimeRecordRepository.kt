@@ -97,9 +97,11 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     suspend fun saveMeal(expected:RecordVersion?,value:MealRecord):RecordVersion=operation(true){
         // New estimates enter through explicit confirmation only. Manual corrections preserve the original range.
         val n=value.nutrition
+        val prior=if(expected==null)null else all(it).singleOrNull{e->e.kind=="meal"&&e.id==value.id}
+        val previousNutrition=prior?.let{e->HealthSnapshot.meal(e.value).nutrition}
+        if(previousNutrition?.originalSource==NutritionSource.AI_ESTIMATE)require(n?.originalSource==NutritionSource.AI_ESTIMATE)
         if(n?.originalSource==NutritionSource.AI_ESTIMATE){
-            val prior=all(it).singleOrNull{e->e.kind=="meal"&&e.id==value.id}?:throw RecordConflict()
-            val original=HealthSnapshot.meal(prior.value)
+            val original=HealthSnapshot.meal((prior?:throw RecordConflict()).value)
             val previous=requireNotNull(original.nutrition)
             require(original.foodName==value.foodName&&original.amountGrams==value.amountGrams)
             require(previous.originalSource==NutritionSource.AI_ESTIMATE&&

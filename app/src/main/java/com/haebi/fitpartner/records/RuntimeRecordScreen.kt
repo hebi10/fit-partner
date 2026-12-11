@@ -250,7 +250,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     RecordButton("식단 저장","runtime_save_meal",!busy){
         val v=runCatching{
             val energy=integer(kcal);val p=scaled(protein,1);val c=scaled(carbs,1);val f=scaled(fat,1)
-            val nutrition=if(listOf(energy,p,c,f).all{it==null})null else{
+            val nutrition=if(listOf(energy,p,c,f).all{it==null})originalAi?.copy(correction=null) else{
                 val entered=Nutrients(energy,p,c,f)
                 if(originalAi==null)NutritionEntry(entered,NutritionSource.USER_ENTERED)
                 else originalAi.copy(correction=entered.takeIf{it!=originalAi.original})

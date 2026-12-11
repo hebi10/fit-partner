@@ -59,6 +59,11 @@ internal class SyncBundle(input:List<SyncEntry>){
     init{
         require(entries.size<=MAX_SYNC_ENTRIES&&entries.map{it.key}.distinct().size==entries.size)
         require(json().toString().toByteArray(Charsets.UTF_8).size<=MAX_SYNC_BYTES){"Backup capacity reached"}
+        val workoutIds=entries.mapNotNull{e->
+            val raw=e.value?:return@mapNotNull null
+            when(e.key.kind){"session"->GuidedSessionCodec.decode(raw).state.sessionId;"workout"->e.key.id;else->null}
+        }
+        require(workoutIds.distinct().size==workoutIds.size){"Duplicate workout identity"}
     }
     fun json()=JSONArray().apply{entries.forEach{put(it.json())}}
     val live get()=entries.filter{it.value!=null}
