@@ -1,7 +1,6 @@
 import {digest,ownerKey,requestKey,validInt,exact,fail} from './runtime-contract.mjs';
 import {accountRef,photoRef,photoId,assertPhotoAccount,assertReadyPhoto} from './private-media.mjs';
 import {imageHash} from './private-image.mjs';
-import {FieldPath} from 'firebase-admin/firestore';
 import {attendanceRef,assertShareableAttendance,attendanceSummary,challengeWeek} from './workout-attendance.mjs';
 const row=s=>s.exists?s.data():null;
 const postId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -305,6 +304,8 @@ export class RuntimeMediaPublication{
  async blocked(uid,input){
   if(!exact(input,['cursor','limit'])||!validInt(input.limit,1,30)||(input.cursor!==null&&!postId(input.cursor)))fail(400,'invalid_block_page');
   const owner=ownerKey(uid);
+  // Keep dependency-free policy tests loadable; the existing Admin SDK is needed only for the live query.
+  const {FieldPath}=await import('firebase-admin/firestore');
   return this.#db.runTransaction(async tx=>{
    blockOwner(row(await tx.get(accountRef(this.#db,owner))),owner);
    // Owner-scoped pagination over both active blocks and revision tombstones; no target identifiers returned.
