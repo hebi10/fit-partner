@@ -95,7 +95,10 @@ export class RuntimeMediaPublication{
   if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const ref=this.#post(input.postId),moderator=ownerKey(uid);
   return this.#db.runTransaction(async tx=>{
-   const p=row(await tx.get(ref));if(!p||p.owner===moderator||p.revision!==input.expectedRevision||!['pending_review','reported'].includes(p.state))fail(409,'publication_review_conflict');
+   const [post,moderatorAccount]=await Promise.all([tx.get(ref),tx.get(accountRef(this.#db,moderator))]);
+   const p=row(post),actor=row(moderatorAccount);
+   if(!actor||actor.ownerKey!==moderator||actor.active!==true||actor.adultConfirmed!==true||actor.termsAccepted!==true||actor.privacyAccepted!==true||actor.consentVersion!=='v1')fail(403,'moderator_required');
+   if(!p||p.owner===moderator||p.revision!==input.expectedRevision||!['pending_review','reported'].includes(p.state))fail(409,'publication_review_conflict');
    if(input.decision==='approve'){
     const account=row(await tx.get(accountRef(this.#db,p.owner)));
     await this.#source(tx,p,account);

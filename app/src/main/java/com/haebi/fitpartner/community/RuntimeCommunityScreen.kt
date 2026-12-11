@@ -73,6 +73,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
     var viewed by remember{mutableStateOf<PublicationImage?>(null)}
     var choices by remember{mutableStateOf<List<RemotePhoto>>(emptyList())}
     var attached by remember{mutableStateOf<RemotePhoto?>(null)}
+    var attachmentPreview by remember{mutableStateOf<android.graphics.Bitmap?>(null)}
     var caption by remember{mutableStateOf("")}
     var publicConsent by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
@@ -88,7 +89,7 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
         "mediaPublication" in currentAccount.features&&!currentBusy
     fun readable()=owner()&&canReadCommunity(currentAccount)&&pendingConsent==null
     fun attachable()=readable()&&photos!=null&&photoReadAllowed(currentAccount)&&currentAccess.healthAllowed()
-    fun clearVisible(){feed=null;viewed=null;choices=emptyList();attached=null;caption="";publicConsent=false;reporting=null;blocking=null}
+    fun clearVisible(){feed=null;viewed=null;choices=emptyList();attached=null;attachmentPreview=null;caption="";publicConsent=false;reporting=null;blocking=null}
     LaunchedEffect(account.accountRevision,account.communityConsent,account.photoConsent,account.features){
         clearVisible();mine=null
         val pending=pendingConsent
@@ -175,16 +176,26 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
                     CommunityButton("비공개 변화 사진 선택","runtime_community_photos",!locked){run{
                         val result=requireNotNull(photos).list(access.uid);check(attachable())
                         choices=result.filter{it.state=="ready"&&it.purpose==PhotoPurpose.PROGRESS}
-                        attached=null;publicConsent=false
+                        attached=null;attachmentPreview=null;publicConsent=false
                     }}
                     choices.forEach{p->key(p.id){
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            RadioButton(selected=attached?.id==p.id,onClick={attached=p;publicConsent=false},
+                            RadioButton(selected=attached?.id==p.id,onClick={
+                                attached=null;attachmentPreview=null;publicConsent=false
+                                run{
+                                    check(attachable());val preview=requireNotNull(photos).read(access.uid,p);check(attachable())
+                                    attached=p;attachmentPreview=preview
+                                }
+                            },
                                 enabled=!locked,modifier=Modifier.testTag("runtime_community_attach_"+p.id))
                             Column{Text(p.date.toString()+" · 변화 사진");if(p.memo.isNotBlank())Text(p.memo)}
                         }
                     }}
-                    if(attached!=null)CommunityButton("사진 첨부 해제","runtime_community_remove_attachment",!locked){attached=null;publicConsent=false}
+                    if(attached!=null){
+                        attachmentPreview?.let{b->Image(b.asImageBitmap(),contentDescription="공개 대상으로 선택한 비공개 변화 사진",
+                            modifier=Modifier.fillMaxWidth().heightIn(max=280.dp),contentScale=ContentScale.Fit)}
+                        CommunityButton("사진 첨부 해제","runtime_community_remove_attachment",!locked){attached=null;attachmentPreview=null;publicConsent=false}
+                    }
                 }else Text("사진을 첨부하려면 비공개 사진 저장 동의와 건강정보 처리 동의가 필요합니다. 글만 제출할 수 있습니다.")
                 if(attached!=null)Text("선택한 변화 사진만 공개 대상으로 제출합니다. 사진의 비공개 메모는 공개되지 않습니다.")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -192,15 +203,15 @@ private data class PendingConsent(val revision:Long,val accepted:Boolean)
                     Text("선택한 글과 첨부 사진이 검토를 거쳐 다른 이용자에게 공개될 수 있음을 확인했습니다.")
                 }
                 CommunityButton("검토 요청 제출","runtime_community_submit",!locked&&publicConsent&&validCaption(caption.trim(),attached!=null)&&
-                    (attached==null||attachable())){
-                    if(!readable()||!publicConsent||attached!=null&&!attachable())return@CommunityButton
+                    (attached==null||attachable()&&attachmentPreview!=null)){
+                    if(!readable()||!publicConsent||attached!=null&&(!attachable()||attachmentPreview==null))return@CommunityButton
                     val text=caption.trim();val photo=attached
                     if(!validCaption(text,photo!=null))return@CommunityButton
                     run{
                         val key=aiIntentKey("community-post-v1",currentAccount.accountRevision,
                             LocalDate.now(ZoneId.of("UTC")).toString(),text,photo?.id.orEmpty(),photo?.revision?:0L)
                         val result=client.submit(access.uid,key,text,photo)
-                        check(readable());caption="";attached=null;choices=emptyList();publicConsent=false
+                        check(readable());caption="";attached=null;attachmentPreview=null;choices=emptyList();publicConsent=false
                         section=CommunitySection.MINE;mine=null;loadMine()
                         notice=if(result.replay)"기존 제출 상태를 확인했습니다." else "검토 요청이 접수되었습니다. 승인 전에는 공개되지 않습니다."
                     }
