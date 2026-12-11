@@ -293,6 +293,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
      */
     suspend fun applySync(expected:LocalSyncSnapshot,meta:SyncMetadata,desired:SyncBundle)=operation(true){dao->
         require(meta.consent&&meta.count==desired.entries.size&&meta.exists)
+        require(desired.entries.all{SyncEntry.checked(it.key,it.value)==it})
         val entries=all(dao)
         if(LocalSyncSnapshot(syncBundle(entries),baseline(entries))!=expected)throw RecordConflict()
         val prior=entries.filter{it.kind in syncKinds}.associateBy{SyncKey(it.kind,it.id)}

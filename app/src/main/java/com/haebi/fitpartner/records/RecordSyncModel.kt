@@ -43,6 +43,8 @@ internal data class SyncEntry(val key:SyncKey,val value:String?){
                 "report-archive"->ArchivedRuntimeReport.decode(raw).also{require(it.id==key.id)}.encode()
                 else->error("Unsupported record")
             }
+            require(JSONObject().put("schema",1).put("kind",key.kind).put("id",key.id).put("value",canonical).toString()
+                .toByteArray(Charsets.UTF_8).size<=16_384){"Record capacity reached"}
             return SyncEntry(key,canonical)
         }
         fun decode(j:JSONObject):SyncEntry{

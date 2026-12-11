@@ -19,13 +19,15 @@ import com.haebi.fitpartner.community.RuntimeCommunityControls
 import com.haebi.fitpartner.community.RuntimeModerationControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
+import com.haebi.fitpartner.records.RuntimeRecordSyncClient
+import com.haebi.fitpartner.records.RuntimeRecordSyncControls
 import com.haebi.fitpartner.onboarding.Goal
 import com.haebi.fitpartner.onboarding.OnboardingDraft
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null,val community:RuntimeCommunityClient?=null,val offline:Boolean=false)
+data class RuntimeHome(val profile:OnboardingDraft,val account:RuntimeAccountStatus,val recordAccess:RuntimeRecordAccess?=null,val planClient:RuntimePlanClient?=null,val nutritionClient:RuntimeNutritionClient?=null,val billing:RuntimeBillingGateway?=null,val photos:RuntimePhotoClient?=null,val community:RuntimeCommunityClient?=null,val offline:Boolean=false,val sync:RuntimeRecordSyncClient?=null)
 
 private fun stateText(state:String)=when(state){
     "profile_required"->"프로필 등록 필요"
@@ -65,7 +67,7 @@ private fun stateText(state:String)=when(state){
                     Text("체중: "+profile.basic.weightKg.ifBlank{"미입력"}+if(profile.basic.weightKg.isNotBlank())" kg" else "")
                 }
                 Text("운동 계획: 주 "+profile.training.weeklyDays+"일")
-                Text("신체·식단·운동 기록은 계정별로 이 기기에 저장됩니다. AI 분석은 사용 가능 여부를 확인하며 클라우드 동기화는 아직 제공되지 않습니다.")
+                Text("신체·식단·운동 기록은 계정별로 이 기기에 암호화 저장됩니다. 서버 백업은 설정에서 별도 동의 후 이용할 수 있습니다.")
                 home.recordAccess?.let { access->key(access.uid,account.profileRevision){
                     RuntimeRecordControls(tab,access,profile.timezone,profile.consent.healthDataAccepted,busy,
                         home.nutritionClient?.let{AiRecordAccess(it,account)})
@@ -116,6 +118,10 @@ private fun stateText(state:String)=when(state){
                 home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
                 val moderation=home.community
                 val access=home.recordAccess
+                val sync=home.sync
+                if(sync!=null&&access!=null)key(access.uid,account.profileRevision){
+                    RuntimeRecordSyncControls(account,access,sync,busy,onRefresh)
+                }
                 if(moderation!=null&&access!=null&&"mediaPublication" in account.features)key(access.uid,account.profileRevision){
                     RuntimeModerationControls(account,access,moderation,busy)
                 }

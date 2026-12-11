@@ -63,13 +63,13 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     }
     if(tab==AppTab.SETTINGS){
         Text("이 기기의 운동·건강·식단 기록",style=MaterialTheme.typography.titleMedium)
-        Text("로컬 기록은 서버에 백업되지 않습니다. 앱 삭제 또는 기기 키 손실 시 복구할 수 없습니다.")
+        Text("서버 백업으로 동기화하지 않은 로컬 기록은 앱 삭제 또는 기기 키 손실 시 복구할 수 없습니다.")
         RecordButton("이 계정의 로컬 기록 전체 삭제","runtime_records_purge",!purging&&!outerBusy){confirmPurge=true}
         if(purging)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(result.isNotEmpty())Text(result)
     }
     if(confirmPurge)AlertDialog(onDismissRequest={confirmPurge=false},
-        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록과 저장된 운동 계획을 모두 삭제합니다. 다른 계정, 서버 프로필, 사진 및 로그인 상태는 삭제하지 않습니다. 복구할 수 없습니다.")},
+        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록, 저장 보고서와 운동 계획을 모두 삭제합니다. 다른 계정, 서버 백업·프로필·사진 및 로그인 상태는 삭제하지 않습니다. 서버 백업이 없다면 복구할 수 없습니다.")},
         confirmButton={TextButton(onClick={confirmPurge=false;purging=true;result="";scope.launch{
             try{repo.purge();result="이 계정의 로컬 기록 삭제를 확인했습니다."}
             catch(e:CancellationException){throw e}catch(_:Exception){result="삭제를 확인할 수 없습니다. 다시 시도해 주세요."}
@@ -166,7 +166,11 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
                 RecordPage.WORKOUT->WorkoutForm(loaded.day,date,zone,busy,
                     save={rev,v->execute("운동 기록을 저장했습니다."){repo.saveWorkout(rev,v)}},delete={target=it},
                     invalid={error=true;message="운동명, 세트 수, 반복 수와 중량을 확인해 주세요."})
-                RecordPage.REPORT->{ReportContent(loaded.report);if(loaded.report.hasRecords)RuntimeReportAiContent(loaded.report,repo,access,ai,locked,{aiWorking=it})}
+                RecordPage.REPORT->{
+                    ReportContent(loaded.report)
+                    if(loaded.report.hasRecords)RuntimeReportAiContent(loaded.report,repo,access,ai,locked,{aiWorking=it})
+                    RuntimeReportArchiveControls(loaded.report,repo,access,locked,{aiWorking=it})
+                }
                 RecordPage.AI_MEAL->if(ai!=null)RuntimeMealAiContent(date,zone,access,ai,locked,{aiWorking=it}){v->
                     execute("확인한 AI 식단 추정값을 저장했습니다."){repo.saveConfirmedEstimate(v)}
                 }else Text("AI 식단 추정을 이용할 수 없습니다.")
@@ -336,5 +340,5 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     ReportExplanation.facts(m).values.forEach{Text(it)}
     if(m.weightAverage.value==null)Text("체중: 미기록")
     if(m.recordedEnergyKcal==null)Text("열량: 미기록")
-    Text("계획 수행률: 검증된 계획 미연결",style=MaterialTheme.typography.bodySmall)
+    Text(if(m.planCoverage.scheduled==null)"계획 수행률: 전체 기간에 해당하는 저장 계획이 없습니다." else "계획 수행률은 이 기기에 마지막으로 저장된 계획의 일정과 완료 운동을 기준으로 계산합니다.",style=MaterialTheme.typography.bodySmall)
 }
