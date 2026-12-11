@@ -38,7 +38,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     private fun decode(row:PrivateRecordRow):Entry{
         val j=JSONObject(cipher.decrypt(row))
-        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session","report-selection","plan-cache"))
+        check(j.getInt("schema")==1&&j.getString("kind") in setOf("checkin","meal","workout","session","report-selection","plan-cache","report-archive","sync-meta"))
         return Entry(row,j.getString("kind"),j.getString("id"),j.getString("value"))
     }
     private fun all(dao:PrivateRecordDao):List<Entry>{
@@ -60,6 +60,9 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
     }
     private fun put(dao:PrivateRecordDao,kind:String,id:String,expected:RecordVersion?,value:String):RecordVersion{
         val current=all(dao).singleOrNull{it.kind==kind&&it.id==id}
+        return putKnown(dao,kind,id,current,expected,value)
+    }
+    private fun putKnown(dao:PrivateRecordDao,kind:String,id:String,current:Entry?,expected:RecordVersion?,value:String):RecordVersion{
         val previous=current?.row?.let{RecordVersion(it.slot,it.revision)}
         if(previous!=expected)throw RecordConflict()
         val revision=previous?.revision?:0L
@@ -188,7 +191,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         }
     }
     suspend fun remove(kind:String,id:String,expected:RecordVersion)=operation(false){dao->
-        require(kind in setOf("checkin","meal","workout","session","report-selection")&&expected.revision>0)
+        require(kind in setOf("checkin","meal","workout","session","report-selection","report-archive")&&expected.revision>0)
         val entry=all(dao).singleOrNull{it.kind==kind&&it.id==id}?:throw RecordConflict()
         if(RecordVersion(entry.row.slot,entry.row.revision)!=expected||dao.remove(owner,entry.row.slot,expected.revision)!=1)throw RecordConflict()
     }
@@ -201,21 +204,115 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         dao.purge(owner)
         check(dao.count(owner)==0)
     }
-    suspend fun overview(day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview=operation(true){dao->
+    suspend fun overview(day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview=operation(true){dao->overviewOf(all(dao),day,period,asOf)}
+    private fun overviewOf(entries:List<Entry>,day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview{
         require(!day.isAfter(asOf))
-        val entries=all(dao)
         val checks=entries.filter{it.kind=="checkin"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.checkIn(e.value).also{check(it.date.toString()==e.id)})}
         val meals=entries.filter{it.kind=="meal"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),HealthSnapshot.meal(e.value).also{check(it.id==e.id)})}
         val workouts=entries.filter{it.kind=="workout"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),ManualWorkoutCodec.decode(e.value).also{check(it.id==e.id)})}
         val sessions=entries.filter{it.kind=="session"}.map{e->RecordValue(RecordVersion(e.row.slot,e.row.revision),GuidedSessionCodec.decode(e.value).also{check(it.state.plan.id==e.id)})}
         val window=ReportWindow.of(period,day)
-        val report=ReportAggregator.calculate(window,asOf,null,
+        // A denominator is known only if the validated saved plan covers the entire measured window.
+        val plan=entries.singleOrNull{it.kind=="plan-cache"&&it.id=="current"}?.let{CachedWorkoutPlan.decode(it.value).plan}
+        val plans=plan?.takeIf{window.start>=it.days.first().date&&minOf(asOf,window.end)<=it.days.last().date}
+            ?.let{p->p.days.filter{it.workout}.map{PlannedDay(p.planId+"-"+it.date,it.date)}}
+        val report=ReportAggregator.calculate(window,asOf,plans,
             workouts.map{it.value.fact()}+sessions.mapNotNull{it.value.fact()},checks.map{it.value.let{v->CheckInFact(v.date,v.weightGrams,v.sleepMinutes,v.waterMl,v.condition)}},
             meals.map{it.value.let{v->MealFact(v.id,v.date,v.nutrition?.effective?.energyKcal,v.nutrition?.source==NutritionSource.AI_ESTIMATE)}})
-        RecordOverview(RecordDay(checks.singleOrNull{it.value.date==day},
+        return RecordOverview(RecordDay(checks.singleOrNull{it.value.date==day},
             meals.filter{it.value.date==day}.sortedBy{it.value.id},
             workouts.filter{it.value.date==day}.sortedBy{it.value.id},
             sessions.filter{it.value.date==day}.sortedBy{it.value.state.sessionId}),report)
+    }
+    suspend fun archiveReport(metrics:ReportMetrics):RecordValue<ArchivedRuntimeReport> = operation(true){dao->
+        val entries=all(dao)
+        val fresh=overviewOf(entries,metrics.window.start,metrics.window.period,metrics.asOf).report
+        check(fresh==metrics){"Records changed; refresh report"}
+        val archive=ArchivedRuntimeReport(fresh)
+        val prior=entries.singleOrNull{it.kind=="report-archive"&&it.id==archive.id}
+        val version=if(prior!=null){check(ArchivedRuntimeReport.decode(prior.value)==archive);RecordVersion(prior.row.slot,prior.row.revision)}
+            else putKnown(dao,"report-archive",archive.id,null,null,archive.encode())
+        RecordValue(version,archive)
+    }
+    suspend fun reportHistory(window:ReportWindow):List<RecordValue<ArchivedRuntimeReport>> = operation(true){dao->
+        all(dao).filter{it.kind=="report-archive"}.map{entry->
+            val v=ArchivedRuntimeReport.decode(entry.value);check(v.id==entry.id)
+            RecordValue(RecordVersion(entry.row.slot,entry.row.revision),v)
+        }.filter{it.value.metrics.window==window}.sortedWith(compareByDescending<RecordValue<ArchivedRuntimeReport>>{it.value.metrics.asOf}.thenBy{it.value.id})
+    }
+    private fun syncBundle(entries:List<Entry>):SyncBundle{
+        val records=entries.filter{it.kind in syncKinds}.mapNotNull{entry->
+            if(entry.kind=="session"){
+                val value=GuidedSessionCodec.decode(entry.value)
+                check(value.state.terminal||value.state.phase==Phase.IDLE){"Finish the active workout before syncing"}
+                if(!value.state.terminal)return@mapNotNull null
+            }
+            SyncEntry.checked(SyncKey(entry.kind,entry.id),entry.value)
+        }
+        return SyncBundle(records)
+    }
+    private fun baseline(entries:List<Entry>):SyncBaseline?{
+        val rows=entries.filter{it.kind=="sync-meta"}
+        if(rows.isEmpty())return null
+        val head=JSONObject(rows.single{it.id=="head"}.value)
+        require(head.keys().asSequence().toSet()==setOf("schema","revision","epoch","chunks")&&head.getInt("schema")==1)
+        val count=head.getInt("chunks");require(count in 0..7&&rows.size==count+1)
+        val marks=mutableMapOf<SyncKey,String>()
+        for(i in 0 until count){
+            val a=org.json.JSONArray(rows.single{it.id=="chunk-$i"}.value);require(a.length() in 1..40)
+            for(j in 0 until a.length()){
+                val item=a.getJSONObject(j);require(item.keys().asSequence().toSet()==setOf("kind","id","marker"))
+                require(marks.put(SyncKey(item.getString("kind"),item.getString("id")),item.getString("marker"))==null)
+            }
+        }
+        return SyncBaseline(head.getLong("revision"),head.getLong("epoch"),marks)
+    }
+    private fun writeBaseline(dao:PrivateRecordDao,old:List<Entry>,meta:SyncMetadata,value:SyncBundle){
+        val rows=old.filter{it.kind=="sync-meta"}.associateBy{it.id}
+        val chunks=value.entries.chunked(40)
+        fun save(id:String,raw:String){
+            val prior=rows[id]
+            if(prior?.value!=raw)putKnown(dao,"sync-meta",id,prior,prior?.let{RecordVersion(it.row.slot,it.row.revision)},raw)
+        }
+        save("head",JSONObject().put("schema",1).put("revision",meta.revision).put("epoch",meta.epoch).put("chunks",chunks.size).toString())
+        chunks.forEachIndexed{i,items->
+            save("chunk-$i",org.json.JSONArray().apply{items.forEach{e->put(JSONObject().put("kind",e.key.kind).put("id",e.key.id).put("marker",e.marker))}}.toString())
+        }
+        rows.values.filter{it.id!="head"&&it.id !in chunks.indices.map{i->"chunk-$i"}}.forEach{e->
+            if(dao.remove(owner,e.row.slot,e.row.revision)!=1)throw RecordConflict()
+        }
+    }
+    suspend fun localSyncSnapshot():LocalSyncSnapshot=operation(true){dao->
+        val entries=all(dao);LocalSyncSnapshot(syncBundle(entries),baseline(entries))
+    }
+    suspend fun clearSyncBaseline()=operation(false){dao->
+        all(dao).filter{it.kind=="sync-meta"}.forEach{e->if(dao.remove(owner,e.row.slot,e.row.revision)!=1)throw RecordConflict()}
+    }
+    /** Local application is one transaction; CAS compares the entire previewed local state.
+     * A stale device never overwrites a newer local edit, even after remote success.
+     */
+    suspend fun applySync(expected:LocalSyncSnapshot,meta:SyncMetadata,desired:SyncBundle)=operation(true){dao->
+        require(meta.consent&&meta.count==desired.entries.size&&meta.exists)
+        val entries=all(dao)
+        if(LocalSyncSnapshot(syncBundle(entries),baseline(entries))!=expected)throw RecordConflict()
+        val prior=entries.filter{it.kind in syncKinds}.associateBy{SyncKey(it.kind,it.id)}
+        val wanted=desired.entries.associateBy{it.key}
+        val current=expected.bundle.entries.associateBy{it.key}
+        for((key,old) in prior){
+            // An idle placeholder does not carry performed work and is not exported.
+            if(key !in current&&key !in wanted)continue
+            if(wanted[key]?.value==null){
+                if(dao.remove(owner,old.row.slot,old.row.revision)!=1)throw RecordConflict()
+            }
+        }
+        for(e in desired.live){
+            val value=requireNotNull(e.value)
+            if(current[e.key]?.value==value)continue
+            val old=prior[e.key]
+            putKnown(dao,e.key.kind,e.key.id,old,old?.let{RecordVersion(it.row.slot,it.row.revision)},value)
+        }
+        writeBaseline(dao,entries,meta,desired)
+        check(syncBundle(all(dao))==SyncBundle(desired.live))
     }
     private companion object{val lock=Any();const val MAX_ROWS=5000;const val MAX_BYTES=8L*1024*1024}
 }

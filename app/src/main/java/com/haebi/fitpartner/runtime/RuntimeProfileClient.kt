@@ -68,7 +68,7 @@ class RuntimeProfileClient(private val transport:RuntimeTransport):RuntimeProfil
         val known=setOf("profile","reportSelection","billingRefresh","privateMedia","mediaPublication","mealPhoto")
         val status=RuntimeAccountStatus(v.getBoolean("registered"),v.getLong("accountRevision"),v.getBoolean("photoConsent"),v.getBoolean("communityConsent"),
             v.getBoolean("aiConsent"),v.getString("serviceState"),if(v.isNull("expiresAt"))null else v.getLong("expiresAt"),v.getLong("serverNow"),
-            known.filter{features.getBoolean(it)}.toSet()+setOf("planGeneration","mealText","billingPurchase").filter{features.opt(it)==true},v.getLong("profileRevision"))
+            known.filter{features.getBoolean(it)}.toSet()+setOf("planGeneration","mealText","billingPurchase","recordSync").filter{features.opt(it)==true},v.getLong("profileRevision"))
         require(status.profileRevision in 0..1_000_000_000_000L && status.accountRevision in 0..1_000_000_000_000L && status.serverNow>=0 && (!status.registered || status.accountRevision>0))
         require(status.serviceState in setOf("profile_required","consent_required","trial_active","trial_expired","trial_not_started","paid_active","paid_grace","paid_canceled","pending","paused","hold","expired","pending_canceled","revoked","verification_required","acknowledgement_required"))
         return status

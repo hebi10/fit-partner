@@ -27,7 +27,7 @@ internal data class GuidedSessionRecord(val date:LocalDate,val zone:String,val s
             else->WorkoutOutcome.ABORTED
         }
         val volume=state.completed.mapNotNull{it.result.weightDeciKg?.let{kg->kg.toLong()*it.result.reps}}
-        return WorkoutFact(state.sessionId,date,null,total,count,outcome,volume.takeIf{it.isNotEmpty()}?.sum())
+        return WorkoutFact(state.sessionId,date,state.plan.id,total,count,outcome,volume.takeIf{it.isNotEmpty()}?.sum())
     }
 }
 internal object GuidedSessionCodec{
