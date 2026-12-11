@@ -26,7 +26,7 @@ export class RuntimeAccountProfile{
       tx.set(profileRef,{ownerKey:owner,revision,profile,updatedAt:this.#clock()});
       const revokePhoto=account?.healthDataAccepted===true&&!profile.healthDataAccepted;
       tx.set(accountRef,{...(account??{ownerKey:owner,active:true,everPurchased:false}),...consent,
-        ...(revokePhoto?{photoConsent:false,photoEpoch:(account.photoEpoch??0)+1,recordSyncConsent:false}:{}),revision:accountRevision});
+        ...(revokePhoto?{photoConsent:false,photoEpoch:(account.photoEpoch??0)+1,recordSyncConsent:false,challengeConsent:false,challengeEpoch:(account.challengeEpoch??0)+1}:{}),revision:accountRevision});
       return {revision,aiConsent:consent.healthDataAccepted&&consent.externalAiAccepted};
     });
   }

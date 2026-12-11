@@ -31,15 +31,16 @@ internal data class PublicationCursor(val at:Long,val id:String){
 }
 internal data class CommunityPage<T>(val items:List<T>,val cursor:PublicationCursor?)
 internal data class CommunityPost(val id:String,val caption:String,val revision:Long,val createdAt:Long,
-    val hasImage:Boolean,val mine:Boolean,val cheers:Int,val cheered:Boolean){
+    val hasImage:Boolean,val mine:Boolean,val cheers:Int,val cheered:Boolean,val attendanceSummary:Boolean=false){
     init{require(validId(id)&&validRevision(revision)&&createdAt in 0..9_007_199_254_740_991L&&
-        validCaption(caption,hasImage)&&cheers in 0..1_000_000_000&&(!cheered||cheers>0))}
+        validCaption(caption,hasImage)&&cheers in 0..1_000_000_000&&(!cheered||cheers>0)&&(!attendanceSummary||!hasImage&&caption==ATTENDANCE_SUMMARY))}
     override fun toString()="CommunityPost(redacted)"
 }
 internal data class MyPublication(val id:String,val revision:Long,val state:PublicationState,val createdAt:Long,
-    val caption:String,val hasImage:Boolean,val sourceReady:Boolean){
+    val caption:String,val hasImage:Boolean,val sourceReady:Boolean,val attendanceSummary:Boolean=false){
     init{require(validId(id)&&validRevision(revision)&&createdAt in 0..9_007_199_254_740_991L)
-        require(if(sourceReady)validCaption(caption,hasImage)else caption.isEmpty()&&!hasImage)}
+        require(if(sourceReady)validCaption(caption,hasImage)else caption.isEmpty()&&!hasImage)
+        require(!attendanceSummary||sourceReady&&!hasImage&&caption==ATTENDANCE_SUMMARY)}
     override fun toString()="MyPublication(redacted)"
 }
 internal data class ReviewItem(val id:String,val revision:Long,val state:PublicationState,val createdAt:Long){
@@ -49,9 +50,11 @@ internal class PublicationChange(val id:String,val state:PublicationState,val re
 internal class CommunityConsentChange(val revision:Long,val accepted:Boolean)
 internal class ReactionResult(val active:Boolean,val count:Int)
 internal class PublicationImage(val post:CommunityPost,val bitmap:Bitmap?)
-internal class ReviewContent(val id:String,val revision:Long,val caption:String,val reasons:List<ReportReason>,val image:Bitmap?)
+internal class ReviewContent(val id:String,val revision:Long,val caption:String,val reasons:List<ReportReason>,val image:Bitmap?,val attendanceSummary:Boolean=false)
 
 class RuntimeCommunityClient(private val transport:RuntimeTransport){
+    internal val challenges=RuntimeChallengeClient(transport)
+    private fun JSONObject.attendance():Boolean=if(has("attendanceSummary"))flag("attendanceSummary").also{require(it)}else false
     private fun JSONObject.keysAre(vararg names:String)=require(keys().asSequence().toSet()==names.toSet())
     private fun JSONObject.text(key:String)=get(key) as? String?:error("Invalid community field")
     private fun JSONObject.flag(key:String)=get(key) as? Boolean?:error("Invalid community flag")
@@ -76,8 +79,9 @@ class RuntimeCommunityClient(private val transport:RuntimeTransport){
     }
     private fun parsePost(j:JSONObject,withBytes:Boolean=false):CommunityPost{
         val fields=setOf("id","caption","revision","createdAt","hasImage","mine","cheers","cheered")
-        require(j.keys().asSequence().toSet()==if(withBytes)fields+"imageBase64" else fields)
-        return CommunityPost(j.id("id"),j.text("caption"),j.rev(),j.time(),j.flag("hasImage"),j.flag("mine"),j.count(),j.flag("cheered"))
+        val expected=if(withBytes)fields+"imageBase64" else fields
+        require(j.keys().asSequence().toSet() in setOf(expected,expected+"attendanceSummary"))
+        return CommunityPost(j.id("id"),j.text("caption"),j.rev(),j.time(),j.flag("hasImage"),j.flag("mine"),j.count(),j.flag("cheered"),j.attendance())
     }
     private fun change(j:JSONObject):PublicationChange{
         val keys=j.keys().asSequence().toSet();val expected=setOf("id","state","revision")
@@ -99,14 +103,21 @@ class RuntimeCommunityClient(private val transport:RuntimeTransport){
         require(r.replay||r.state==PublicationState.PENDING&&r.revision==1L)
         return r
     }
+    internal suspend fun submitSummary(uid:String,key:String,date:java.time.LocalDate):PublicationChange{
+        require(key.matches(Regex("[A-Za-z0-9_-]{12,80}")))
+        val r=change(transport.call(uid,RuntimeRoute.COMMUNITY_SUBMIT_SUMMARY,JSONObject().put("requestKey",key).put("date",date.toString()).put("publicConsent",true)))
+        require(r.replay||r.state==PublicationState.PENDING&&r.revision==1L)
+        return r
+    }
     internal suspend fun feed(uid:String,cursor:PublicationCursor?=null,limit:Int=10):CommunityPage<CommunityPost>{
         return page(transport.call(uid,RuntimeRoute.COMMUNITY_FEED,pageBody(cursor,limit)),limit){parsePost(it)}
             .also{require(it.items.map(CommunityPost::id).distinct().size==it.items.size);require(it.cursor==null||it.cursor!=cursor)}
     }
     internal suspend fun mine(uid:String,cursor:PublicationCursor?=null,limit:Int=10):CommunityPage<MyPublication>{
         return page(transport.call(uid,RuntimeRoute.COMMUNITY_MINE,pageBody(cursor,limit)),limit){j->
-            j.keysAre("id","revision","state","createdAt","caption","hasImage","sourceReady")
-            MyPublication(j.id("id"),j.rev(),j.state(),j.time(),j.text("caption"),j.flag("hasImage"),j.flag("sourceReady"))
+            val fields=setOf("id","revision","state","createdAt","caption","hasImage","sourceReady")
+            require(j.keys().asSequence().toSet() in setOf(fields,fields+"attendanceSummary"))
+            MyPublication(j.id("id"),j.rev(),j.state(),j.time(),j.text("caption"),j.flag("hasImage"),j.flag("sourceReady"),j.attendance())
         }.also{require(it.items.map(MyPublication::id).distinct().size==it.items.size);require(it.cursor==null||it.cursor!=cursor)}
     }
     private suspend fun image(j:JSONObject):Bitmap=withContext(Dispatchers.IO){
@@ -125,7 +136,7 @@ class RuntimeCommunityClient(private val transport:RuntimeTransport){
     internal suspend fun read(uid:String,post:CommunityPost):PublicationImage{
         val j=transport.call(uid,RuntimeRoute.COMMUNITY_READ,postBody(post.id).put("includeImage",post.hasImage))
         val actual=parsePost(j,post.hasImage)
-        require(actual.id==post.id&&actual.revision==post.revision&&actual.hasImage==post.hasImage&&actual.caption==post.caption)
+        require(actual.id==post.id&&actual.revision==post.revision&&actual.hasImage==post.hasImage&&actual.caption==post.caption&&actual.attendanceSummary==post.attendanceSummary)
         return PublicationImage(actual,if(actual.hasImage)image(j)else null)
     }
     internal suspend fun withdraw(uid:String,post:MyPublication):PublicationChange{
@@ -161,12 +172,14 @@ class RuntimeCommunityClient(private val transport:RuntimeTransport){
         val j=transport.call(uid,RuntimeRoute.COMMUNITY_REVIEW_READ,postBody(item.id))
         val hasImage=j.flag("hasImage")
         val fields=setOf("id","caption","revision","hasImage","reportReasons")
-        require(j.keys().asSequence().toSet()==if(hasImage)fields+"imageBase64" else fields)
+        val expected=if(hasImage)fields+"imageBase64" else fields
+        require(j.keys().asSequence().toSet() in setOf(expected,expected+"attendanceSummary"))
         val id=j.id("id");val rev=j.rev();val caption=j.text("caption");require(id==item.id&&rev==item.revision&&validCaption(caption,hasImage))
         val raw=j.getJSONArray("reportReasons");require(raw.length()<=ReportReason.entries.size)
         val reasons=(0 until raw.length()).map{i->ReportReason.entries.single{it.wire==raw.get(i)}}
         require(reasons.distinct().size==reasons.size)
-        return ReviewContent(id,rev,caption,reasons,if(hasImage)image(j)else null)
+        val summary=j.attendance();require(!summary||!hasImage&&caption==ATTENDANCE_SUMMARY)
+        return ReviewContent(id,rev,caption,reasons,if(hasImage)image(j)else null,summary)
     }
     internal suspend fun review(uid:String,item:ReviewItem,approve:Boolean):PublicationChange{
         val r=change(transport.call(uid,RuntimeRoute.COMMUNITY_REVIEW,postBody(item.id).put("expectedRevision",item.revision)

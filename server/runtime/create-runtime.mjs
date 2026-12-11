@@ -9,6 +9,7 @@ import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profi
 import {fail} from './runtime-contract.mjs';
 import {RuntimeRateLimiter} from './rate-limit.mjs';
 import {RuntimeRecordSync} from './record-sync.mjs';
+import {RuntimeWorkoutAttendance} from './workout-attendance.mjs';
 import {RuntimePrivateMedia,createPrivateObjectStore} from './private-media.mjs';
 import {RuntimeMediaPublication} from './media-publication.mjs';
 import {RuntimeMealPhotoLedger,createMealPhotoHandler} from './meal-photo-ledger.mjs';
@@ -61,11 +62,13 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     const acknowledge=features.billingPurchase===true?createPlayAcknowledgement({enabled:true,getAccessToken:play?.getAccessToken,clock}):null;
     billingRefresh=createBillingRefreshHandler({verifyIdentity:gated('billing'),sync:new RuntimeBillingSync(db,{enabled:true,reader,billing,acknowledge,clock})});
   }
+  if(features.workoutChallenge===true&&(!profile||!plan||features.mediaPublication!==true||features.privateMedia!==true))fail(503,'challenge_dependencies_required');
+  const attendance=features.workoutChallenge===true?new RuntimeWorkoutAttendance(db,{clock}):null;
   let privateMedia=null,publication=null,meal=null;
   if(features.privateMedia===true){
     const objects=createPrivateObjectStore(media?.bucket);
     privateMedia=new RuntimePrivateMedia(db,{objects,clock});
-    if(features.mediaPublication===true)publication=new RuntimeMediaPublication(db,{objects,clock,verifyModerator:media?.verifyModerator});
+    if(features.mediaPublication===true)publication=new RuntimeMediaPublication(db,{objects,clock,verifyModerator:media?.verifyModerator,attendanceEnabled:attendance!==null});
     if(features.mealPhoto===true){
       if(pricing?.globalMonthlyBudgetMilliKrw!==mealPhotoPricing?.globalMonthlyBudgetMilliKrw)fail(503,'shared_ai_budget_required');
       meal=createMealPhotoHandler({verifyIdentity:gated('mealPhoto'),ledger:new RuntimeMealPhotoLedger(db,{pricing:mealPhotoPricing,billing,clock}),
@@ -86,6 +89,18 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     }
     if(request?.path==='/v1/ai/meal-photo'){
       if(!meal)fail(503,'photo_ai_disabled');return meal(request);
+    }
+    if(request?.path?.startsWith('/v1/challenge/')){
+      if(!attendance)fail(503,'challenge_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const uid=await gated('challenge')(request.headers),b=request.body;
+      switch(request.path){
+       case '/v1/challenge/week':if(!exact(b,[]))fail(400,'invalid_challenge_request');return attendance.week(uid);
+       case '/v1/challenge/consent':return attendance.consent(uid,b);
+       case '/v1/challenge/start':return attendance.start(uid,b);
+       case '/v1/challenge/event':return attendance.advance(uid,b);
+       default:fail(404,'unknown_route');
+      }
     }
     if(request?.path?.startsWith('/v1/records/')){
       if(!records)fail(503,'record_backup_disabled');
@@ -121,6 +136,7 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
       switch(request.path){
        case '/v1/community-media/consent':return publication.consent(uid,b);
        case '/v1/community-media/submit':return publication.submit(uid,b);
+       case '/v1/community-media/submit-summary':if(!attendance)fail(503,'challenge_disabled');return publication.submitSummary(uid,b);
        case '/v1/community-media/review':return publication.review(uid,b);
        case '/v1/community-media/review-read':if(!exact(b,['postId']))fail(400,'invalid_post_request');return publication.reviewRead(uid,b.postId);
        case '/v1/community-media/read':if(!exact(b,['postId','includeImage'])||typeof b.includeImage!=='boolean')fail(400,'invalid_post_request');return publication.read(uid,b.postId,{includeImage:b.includeImage});

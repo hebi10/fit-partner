@@ -1,6 +1,7 @@
 import {digest,ownerKey,requestKey,validInt,exact,fail} from './runtime-contract.mjs';
 import {accountRef,photoRef,photoId,assertPhotoAccount,assertReadyPhoto} from './private-media.mjs';
 import {imageHash} from './private-image.mjs';
+import {attendanceRef,assertShareableAttendance,attendanceSummary,challengeWeek} from './workout-attendance.mjs';
 const row=s=>s.exists?s.data():null;
 const postId=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const reasons=new Set(['privacy','harassment','unsafe_advice','spam','other']);
@@ -18,14 +19,14 @@ function postView(p,viewer,cheered=false){
  const count=p.cheers??0;
  if(!postId(p.id)||!validInt(p.revision,1)||!validInt(p.createdAt,0,Number.MAX_SAFE_INTEGER)||
     !validCommunityCaption(p.caption,hasImage(p))||!validInt(count,0,1_000_000_000))fail(503,'publication_integrity_error');
- return {id:p.id,caption:p.caption,revision:p.revision,createdAt:p.createdAt,hasImage:hasImage(p),mine:p.owner===viewer,cheers:count,cheered};
+ return {id:p.id,caption:p.caption,revision:p.revision,createdAt:p.createdAt,hasImage:hasImage(p),mine:p.owner===viewer,cheers:count,cheered,...(p.attendanceDate!==undefined?{attendanceSummary:true}:{})};
 }
 /** Publication is a separate revocable grant, not a public storage URL or copy. All reads recheck photo and account. */
 export class RuntimeMediaPublication{
- #db;#objects;#clock;#moderator;
- constructor(db,{objects,verifyModerator,clock=()=>Date.now()}){
+ #db;#objects;#clock;#moderator;#attendanceEnabled;
+ constructor(db,{objects,verifyModerator,clock=()=>Date.now(),attendanceEnabled=false}){
   if(typeof db?.runTransaction!=='function'||typeof objects?.get!=='function'||typeof verifyModerator!=='function')throw Error('Publication dependencies required');
-  this.#db=db;this.#objects=objects;this.#clock=clock;this.#moderator=verifyModerator;
+  this.#db=db;this.#objects=objects;this.#clock=clock;this.#moderator=verifyModerator;this.#attendanceEnabled=attendanceEnabled===true;
  }
  #post(id){if(!postId(id))fail(400,'invalid_post_id');return this.#db.doc('runtimePublications/'+id)}
  #block(a,b){return this.#db.doc('runtimeCommunityBlocks/'+blocks(a,b))}
@@ -41,6 +42,11 @@ export class RuntimeMediaPublication{
   if((account.communityEpoch??0)!==p.communityEpoch)fail(404,'publication_not_found');
   if(!hasImage(p)){
    if(p.photoId!==null)fail(503,'publication_integrity_error');
+   if(p.attendanceDate!==undefined){
+    if(!this.#attendanceEnabled||p.caption!==attendanceSummary())fail(404,'publication_not_found');
+    const receipt=row(await tx.get(attendanceRef(this.#db,p.owner,p.attendanceDate)));
+    assertShareableAttendance(account,p.owner,receipt,p.attendanceDate,p.challengeEpoch);
+   }
    return null;
   }
   assertPhotoAccount(account,p.owner,{read:true});
@@ -59,7 +65,8 @@ export class RuntimeMediaPublication{
    const revision=a.revision+1;
    // Epoch prevents previously published posts from silently returning after consent is restored.
    const epoch=(a.communityEpoch??0)+(a.communityConsent===input.accepted?0:1);
-   tx.set(ref,{...a,communityConsent:input.accepted,communityEpoch:epoch,revision});
+   tx.set(ref,{...a,communityConsent:input.accepted,communityEpoch:epoch,
+    ...(!input.accepted?{challengeConsent:false,challengeEpoch:(a.challengeEpoch??0)+(a.challengeConsent===true?1:0)}:{}),revision});
    return {revision,communityConsent:input.accepted};
   });
  }
@@ -88,6 +95,31 @@ export class RuntimeMediaPublication{
      communityEpoch:account.communityEpoch??0,photoEpoch:account.photoEpoch??0,
      caption:input.caption,fingerprint,state:'pending_review',revision:1,createdAt:now,cheers:0};
    tx.set(quotaRef,{count:quota.count+1});tx.set(ref,post);return {id,state:post.state,revision:1};
+  });
+ }
+ async submitSummary(uid,input){
+  if(!this.#attendanceEnabled)fail(503,'challenge_disabled');
+  if(!exact(input,['requestKey','date','publicConsent'])||!requestKey(input.requestKey)||typeof input.date!=='string'||input.publicConsent!==true)
+   fail(400,'invalid_publication');
+  const owner=ownerKey(uid),id=digest(['publication',owner,input.requestKey]),ref=this.#post(id);
+  return this.#db.runTransaction(async tx=>{
+   const now=this.#clock(),week=challengeWeek(now);
+   if(!week.dates.includes(input.date)||input.date>week.today)fail(400,'invalid_attendance_date');
+   const [a,s,d]=await Promise.all([tx.get(accountRef(this.#db,owner)),tx.get(ref),tx.get(attendanceRef(this.#db,owner,input.date))]);
+   const account=row(a),old=row(s),receipt=row(d);
+   checkCommunity(account,owner);
+   const challengeEpoch=account.challengeEpoch??0;
+   assertShareableAttendance(account,owner,receipt,input.date,challengeEpoch);
+   const fingerprint=digest(['attendance',input.date,challengeEpoch]);
+   if(old){if(old.owner!==owner||old.fingerprint!==fingerprint)fail(409,'publication_conflict');return {id,state:old.state,revision:old.revision,replay:true}}
+   const quotaRef=this.#db.doc('runtimeCommunityPostDays/'+digest([owner,new Date(now).toISOString().slice(0,10)]));
+   const sharedRef=this.#db.doc('runtimeAttendanceShares/'+digest([owner,input.date,challengeEpoch]));
+   const [q,shared]=await Promise.all([tx.get(quotaRef),tx.get(sharedRef)]),quota=row(q)??{count:0};
+   if(shared.exists)fail(409,'attendance_already_shared');
+   if(!validInt(quota.count,0,5)||quota.count>=5)fail(429,'community_post_limit');
+   const post={id,owner,kind:'text',photoId:null,photoRevision:null,photoGeneration:null,communityEpoch:account.communityEpoch??0,
+    photoEpoch:account.photoEpoch??0,challengeEpoch,attendanceDate:input.date,caption:attendanceSummary(),fingerprint,state:'pending_review',revision:1,createdAt:now,cheers:0};
+   tx.set(quotaRef,{count:quota.count+1});tx.set(sharedRef,{postId:id});tx.set(ref,post);return {id,state:post.state,revision:1};
   });
  }
  async review(uid,input){
@@ -178,7 +210,7 @@ export class RuntimeMediaPublication{
     let sourceReady=false;
     if(p.state!=='withdrawn')try{await this.#source(tx,p,a);sourceReady=true}catch{/* withdrawal remains available */}
     items.push({id:p.id,revision:p.revision,state:p.state,createdAt:p.createdAt,
-      caption:sourceReady?p.caption:'',hasImage:sourceReady&&hasImage(p),sourceReady});
+      caption:sourceReady?p.caption:'',hasImage:sourceReady&&hasImage(p),sourceReady,...(sourceReady&&p.attendanceDate!==undefined?{attendanceSummary:true}:{})});
    }
    return {items,cursor:page.size===input.limit&&last?{at:last.createdAt,id:last.id}:null};
   });
@@ -211,7 +243,7 @@ export class RuntimeMediaPublication{
   }
   if(!await this.#isModerator(uid))fail(403,'moderator_required');
   const current=await load();if(current.p.revision!==p.revision)fail(409,'publication_review_conflict');
-  return {id,caption:p.caption,revision:p.revision,hasImage:hasImage(p),reportReasons:current.reportReasons,
+  return {id,caption:p.caption,revision:p.revision,hasImage:hasImage(p),reportReasons:current.reportReasons,...(p.attendanceDate!==undefined?{attendanceSummary:true}:{}),
     ...(bytes?{imageBase64:bytes.toString('base64')}:{})};
  }
  async withdraw(uid,input){

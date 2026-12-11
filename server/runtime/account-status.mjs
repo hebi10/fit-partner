@@ -9,6 +9,7 @@ export function accountStatus(account,owner,{billing,features={},now}){
  const flags={profile:features.profile===true,planGeneration:features.profile===true&&features.planGeneration===true,reportSelection:features.reportSelection===true,
    mealText:features.profile===true&&features.mealText===true,
    recordSync:features.profile===true&&features.recordSync===true,
+   workoutChallenge:features.profile===true&&features.planGeneration===true&&features.privateMedia===true&&features.mediaPublication===true&&features.workoutChallenge===true,
    billingRefresh:features.billingRefresh===true,billingPurchase:features.profile===true&&features.billingRefresh===true&&features.billingPurchase===true,privateMedia:features.privateMedia===true,
    mediaPublication:features.privateMedia===true&&features.mediaPublication===true,
    mealPhoto:features.privateMedia===true&&features.mealPhoto===true};
@@ -25,7 +26,7 @@ export function accountStatus(account,owner,{billing,features={},now}){
  }
  const service=resolveServiceAccess({accountActive:true,adult:account.adultConfirmed===true,aiConsent,trial:account.trial,paid,now});
  return {registered:true,accountRevision:account.revision,photoConsent:account.healthDataAccepted===true&&account.photoConsent===true,
-  communityConsent:account.communityConsent===true,aiConsent,serviceState:service.state,expiresAt:service.expiresAt??null,serverNow:now,features:flags};
+  communityConsent:account.communityConsent===true,challengeConsent:account.healthDataAccepted===true&&account.communityConsent===true&&account.challengeConsent===true,aiConsent,serviceState:service.state,expiresAt:service.expiresAt??null,serverNow:now,features:flags};
 }
 export async function readRuntimeAccountStatus(db,uid,options){
  const owner=ownerKey(uid);

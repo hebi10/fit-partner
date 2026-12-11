@@ -108,6 +108,7 @@ import kotlinx.coroutines.launch
             Text("선택 게시물 검토",style=MaterialTheme.typography.titleLarge)
             val data=content?.takeIf{it.id==item.id&&it.revision==item.revision}
             if(data!=null){
+                if(data.attendanceSummary)Text("출석 연동 · 사용자 입력 기반",style=MaterialTheme.typography.labelLarge)
                 if(data.caption.isNotBlank())Text(data.caption)
                 Text("신고 사유: "+data.reasons.joinToString(", "){it.label}.ifBlank{"없음"})
                 data.image?.let{b->Image(b.asImageBitmap(),contentDescription="관리자 검토용 사진",modifier=Modifier.fillMaxWidth().heightIn(max=360.dp),contentScale=ContentScale.Fit)}

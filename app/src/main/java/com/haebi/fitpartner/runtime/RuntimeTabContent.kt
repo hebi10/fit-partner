@@ -16,6 +16,7 @@ import com.haebi.fitpartner.photos.RuntimePhotoClient
 import com.haebi.fitpartner.photos.RuntimePhotoControls
 import com.haebi.fitpartner.community.RuntimeCommunityClient
 import com.haebi.fitpartner.community.RuntimeCommunityControls
+import com.haebi.fitpartner.community.RuntimeChallengeControls
 import com.haebi.fitpartner.community.RuntimeModerationControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
@@ -93,6 +94,7 @@ private fun stateText(state:String)=when(state){
                 val community=home.community
                 if(community!=null&&access!=null)key(access.uid,account.profileRevision){
                     RuntimeCommunityControls(account,access,community,client,busy,onRefresh)
+                    RuntimeChallengeControls(account,access,community,busy,onRefresh)
                 }else Text("커뮤니티는 서버 설정 및 공개 안전 검증이 완료된 뒤 이용할 수 있습니다.")
             }
             AppTab.SERVICE->{
