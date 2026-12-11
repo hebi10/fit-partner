@@ -240,7 +240,7 @@ private fun phaseLabel(phase:Phase)=when(phase){
         if(!state.terminal&&!blocked){
             if(state.phase in activePhases)OutlinedButton(onClick={pauseIfActive()},enabled=foreground,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("guided_pause")){Text("일시정지")}
             Button(onClick={send(SessionAction.SafetyStop)},enabled=foreground,
-                colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,onContainerColor=MaterialTheme.colorScheme.onError),
+                colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError),
                 modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("guided_stop")){Text("위험 신호로 운동 중단")}
             OutlinedButton(onClick={send(SessionAction.Abort)},enabled=foreground&&!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("guided_abort")){Text("운동 종료")}
         }
