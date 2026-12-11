@@ -280,7 +280,7 @@ export class RuntimeMediaPublication{
   });
  }
  async block(uid,input){
-  if(!exact(input,['postId'])||!postId(input.postId))fail(400,'invalid_block');
+  if((!exact(input,['postId'])&&!exact(input,['postId','includeBlock']))||!postId(input.postId)||(input.includeBlock!==undefined&&input.includeBlock!==true))fail(400,'invalid_block');
   const viewer=ownerKey(uid);
   return this.#db.runTransaction(async tx=>{
    // New blocks require a visible post. A repeated request may confirm an already-owned active block.
@@ -289,14 +289,14 @@ export class RuntimeMediaPublication{
    if(p.owner===viewer)fail(400,'self_block');
    const account=row(await tx.get(accountRef(this.#db,viewer)));checkCommunity(account,viewer);
    const ref=this.#block(viewer,p.owner),prior=blockRecord(row(await tx.get(ref)),ref.id,viewer);
-   if(prior?.active)return {blocked:true,block:blockView(prior,ref.id)};
+   if(prior?.active)return {blocked:true,...(input.includeBlock?{block:blockView(prior,ref.id)}:{})};
    const {p:visible}=await this.#visible(tx,viewer,input.postId);
    if(visible.owner!==p.owner)fail(409,'publication_conflict');
    const revision=(prior?.revision??0)+1,now=this.#clock();
    if(!validInt(revision,1)||!validInt(now,0,Number.MAX_SAFE_INTEGER))fail(503,'block_integrity_error');
    const next={owner:viewer,blocked:p.owner,at:now,active:true,revision};
    tx.set(ref,next);
-   return {blocked:true,block:blockView(next,ref.id)};
+   return {blocked:true,...(input.includeBlock?{block:blockView(next,ref.id)}:{})};
   });
  }
  async blocked(uid,input){
