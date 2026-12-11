@@ -17,7 +17,9 @@ enum class RuntimeRoute(val method:String,val path:String) {
     PROFILE_SAVE("POST","/v1/profile"),
     ACCOUNT_STATUS("GET","/v1/account/status"),
     PLAN_CURRENT("GET","/v1/plans/current"),
-    PLAN_GENERATE("POST","/v1/ai/plan")
+    PLAN_GENERATE("POST","/v1/ai/plan"),
+    MEAL_TEXT("POST","/v1/ai/meal-text"),
+    LOCAL_REPORT("POST","/v1/ai/local-report")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")

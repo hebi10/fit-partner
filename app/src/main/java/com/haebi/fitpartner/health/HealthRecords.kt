@@ -36,8 +36,27 @@ data class Nutrients(
         require(listOf(energyKcal,proteinDeciGrams,carbsDeciGrams,fatDeciGrams).any { it != null })
     }
 }
-data class NutritionEntry(val original: Nutrients, val originalSource: NutritionSource, val correction: Nutrients? = null) {
-    init { require(originalSource != NutritionSource.USER_CORRECTED) }
+/** Broad estimate bounds for the consumed portion; the midpoint is not a measured value. */
+data class NutritionRange(val lower:Nutrients,val upper:Nutrients){
+    init{
+        require(lower.energyKcal!=null&&upper.energyKcal!=null&&lower.energyKcal<upper.energyKcal&&upper.energyKcal<=4000)
+        fun pair(a:Int?,b:Int?,max:Int)=require(a!=null&&b!=null&&a<=b&&b<=max)
+        pair(lower.proteinDeciGrams,upper.proteinDeciGrams,3000)
+        pair(lower.carbsDeciGrams,upper.carbsDeciGrams,5000)
+        pair(lower.fatDeciGrams,upper.fatDeciGrams,2500)
+    }
+    fun midpoint():Nutrients{
+        fun mid(a:Int?,b:Int?)=(requireNotNull(a)+requireNotNull(b)+1)/2
+        return Nutrients(mid(lower.energyKcal,upper.energyKcal),mid(lower.proteinDeciGrams,upper.proteinDeciGrams),
+            mid(lower.carbsDeciGrams,upper.carbsDeciGrams),mid(lower.fatDeciGrams,upper.fatDeciGrams))
+    }
+}
+data class NutritionEntry(val original: Nutrients, val originalSource: NutritionSource, val correction: Nutrients? = null,
+    val estimateRange:NutritionRange?=null) {
+    init {
+        require(originalSource != NutritionSource.USER_CORRECTED)
+        require(estimateRange==null||(originalSource==NutritionSource.AI_ESTIMATE&&original==estimateRange.midpoint()))
+    }
     val effective get() = correction ?: original
     val source get() = if(correction != null) NutritionSource.USER_CORRECTED else originalSource
 }
