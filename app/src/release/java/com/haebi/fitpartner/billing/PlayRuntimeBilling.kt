@@ -13,6 +13,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Release candidate only; never persists tokens, launches automatically, or grants local access. */
 internal class PlayRuntimeBilling(private val context:Context,private val remote:RuntimeBillingClient,
@@ -29,9 +30,11 @@ internal class PlayRuntimeBilling(private val context:Context,private val remote
         .build()
     private suspend fun connect(client:BillingClient):Boolean=withTimeoutOrNull(15000){
         suspendCancellableCoroutine<Boolean>{c->
+            val done=AtomicBoolean(false)
+            fun finish(ok:Boolean){if(done.compareAndSet(false,true)&&c.isActive)c.resume(ok)}
             client.startConnection(object:BillingClientStateListener{
-                override fun onBillingServiceDisconnected(){if(c.isActive)c.resume(false)}
-                override fun onBillingSetupFinished(result:BillingResult){if(c.isActive)c.resume(result.responseCode==BillingClient.BillingResponseCode.OK)}
+                override fun onBillingServiceDisconnected(){finish(false)}
+                override fun onBillingSetupFinished(result:BillingResult){finish(result.responseCode==BillingClient.BillingResponseCode.OK)}
             })
         }
     }==true
