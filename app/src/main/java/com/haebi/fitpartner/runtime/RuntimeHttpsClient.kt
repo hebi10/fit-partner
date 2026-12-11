@@ -28,7 +28,20 @@ enum class RuntimeRoute(val method:String,val path:String) {
     MEDIA_LIST("POST","/v1/media/list"),
     MEDIA_READ("POST","/v1/media/read"),
     MEDIA_REMOVE("POST","/v1/media/remove"),
-    MEAL_PHOTO("POST","/v1/ai/meal-photo")
+    MEAL_PHOTO("POST","/v1/ai/meal-photo"),
+    COMMUNITY_CONSENT("POST","/v1/community-media/consent"),
+    COMMUNITY_SUBMIT("POST","/v1/community-media/submit"),
+    COMMUNITY_FEED("POST","/v1/community-media/feed"),
+    COMMUNITY_MINE("POST","/v1/community-media/mine"),
+    COMMUNITY_READ("POST","/v1/community-media/read"),
+    COMMUNITY_WITHDRAW("POST","/v1/community-media/withdraw"),
+    COMMUNITY_REPORT("POST","/v1/community-media/report"),
+    COMMUNITY_BLOCK("POST","/v1/community-media/block"),
+    COMMUNITY_REACT("POST","/v1/community-media/react"),
+    COMMUNITY_ROLE("POST","/v1/community-media/role"),
+    COMMUNITY_QUEUE("POST","/v1/community-media/queue"),
+    COMMUNITY_REVIEW_READ("POST","/v1/community-media/review-read"),
+    COMMUNITY_REVIEW("POST","/v1/community-media/review")
 }
 
 class RuntimeRequestException(val status:Int):Exception("Server request unavailable ($status)")
@@ -92,7 +105,7 @@ class RuntimeHttpsClient(
                     val buffer=ByteArray(8192)
                     while(true){
                         val count=input.read(buffer);if(count<0)break
-                        val limit=if(route==RuntimeRoute.MEDIA_READ)MEDIA_JSON_LIMIT else 512*1024
+                        val limit=if(route in setOf(RuntimeRoute.MEDIA_READ,RuntimeRoute.COMMUNITY_READ,RuntimeRoute.COMMUNITY_REVIEW_READ))MEDIA_JSON_LIMIT else 512*1024
                         check(count>0 && output.size()+count<=limit)
                         output.write(buffer,0,count)
                     }

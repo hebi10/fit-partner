@@ -3,6 +3,9 @@ import com.haebi.fitpartner.BuildConfig
 import com.haebi.fitpartner.onboarding.AuthGateway
 
 object PlatformRuntime {
+    fun community(auth:AuthGateway):com.haebi.fitpartner.community.RuntimeCommunityClient? =
+        if(!auth.available || !auth.production) null
+        else com.haebi.fitpartner.community.RuntimeCommunityClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))
     fun photos(auth:AuthGateway):com.haebi.fitpartner.photos.RuntimePhotoClient? =
         if(!auth.available || !auth.production) null
         else com.haebi.fitpartner.photos.RuntimePhotoClient(RuntimeHttpsClient(BuildConfig.FP_API_ORIGIN,auth::runtimeCredentials,auth::currentUid))
