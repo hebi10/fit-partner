@@ -236,21 +236,34 @@ export class RuntimeRecordSync{
   if(!exact(input,['draftId','index','entries'])||!requestKey(input.draftId)||!validInt(input.index,0,BULK_SYNC_PARTS-1))fail(400,'invalid_record_sync_draft');
   const {owner,a,b}=this.#refs(uid),draft=this.#draft(owner),ref=this.#parts(draft).doc(partId(input.index));
   const validated=validateSyncEntries(input.entries),count=validated.entries.length,bytes=validated.bytes.length;
-  const marker=digest(validated.entries);validated.bytes.fill(0);
+  validated.bytes.fill(0);
   if(!count)fail(400,'invalid_record_sync_draft');
   return this.#db.runTransaction(async tx=>{
    const [x,y,z,p]=await Promise.all([tx.get(a),tx.get(b),tx.get(draft),tx.get(ref)]);
    const account=data(x),meta=metadata(account,data(y),owner),d=data(z),old=data(p);
    allowed(account,owner);this.#checkDraft(d,owner,input.draftId,meta);
    if(input.index<d.next){
-    if(old?.owner!==owner||old.draftId!==d.id||old.marker!==marker)fail(409,'record_sync_draft_changed');
+    if(old?.owner!==owner||old.draftId!==d.id||old.index!==input.index)fail(409,'record_sync_draft_changed');
+    const prior=await this.#open(old,v=>partAad('draft',owner,meta.revision,meta.epoch,v,input.index,d.id));
+    if(digest(prior)!==digest(validated.entries))fail(409,'record_sync_draft_changed');
     return this.#draftView(d);
    }
    if(input.index!==d.next||input.index>=d.parts||old||d.count+count>d.patchCount||d.bytes+bytes>BULK_SYNC_BYTES+BULK_SYNC_PARTS*2)
     fail(409,'record_sync_draft_changed');
    const sealed=await this.#seal(validated.entries,v=>partAad('draft',owner,meta.revision,meta.epoch,v,input.index,d.id));
    const next={...d,next:d.next+1,count:d.count+count,bytes:d.bytes+bytes};
-   tx.set(ref,{...sealed,owner,draftId:d.id,index:input.index,marker});tx.set(draft,next);return this.#draftView(next);
+   tx.set(ref,{...sealed,owner,draftId:d.id,index:input.index});tx.set(draft,next);return this.#draftView(next);
+  });
+ }
+ async discardPatch(uid,input){
+  if(!exact(input,['draftId'])||!requestKey(input.draftId))fail(400,'invalid_record_sync_draft');
+  const {owner,a}=this.#refs(uid),draft=this.#draft(owner);
+  return this.#db.runTransaction(async tx=>{
+   const [x,z,parts]=await Promise.all([tx.get(a),tx.get(draft),this.#docs(tx,this.#parts(draft))]);
+   assertOwner(data(x),owner);const d=data(z);
+   if(!d)return {discarded:false};
+   if(d.owner!==owner||d.id!==input.draftId)fail(409,'record_sync_draft_changed');
+   for(const part of parts)tx.delete(part.ref);tx.delete(draft);return {discarded:true};
   });
  }
  async commitPatch(uid,input){
@@ -267,7 +280,6 @@ export class RuntimeRecordSync{
     const part=docs.get(partId(i));
     if(!part||part.owner!==owner||part.draftId!==d.id||part.index!==i)fail(503,'record_backup_integrity');
     const entries=await this.#open(part,v=>partAad('draft',owner,meta.revision,meta.epoch,v,i,d.id));
-    if(digest(entries)!==part.marker)fail(503,'record_backup_integrity');
     patch.push(...entries);
    }
    const checked=validateSyncEntries(patch,{bulk:true});checked.bytes.fill(0);
