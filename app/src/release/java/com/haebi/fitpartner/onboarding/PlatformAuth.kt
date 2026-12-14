@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.android.gms.tasks.Task
@@ -61,6 +62,17 @@ object PlatformAuth {
             val uid=requireNotNull(result.user?.uid)
             check(uid.isNotBlank() && auth.currentUser?.uid==uid)
             return uid
+        }
+        override suspend fun reauthenticate(expectedUid:String,password:String){
+            require(password.length in 8..128)
+            val user=if(available)auth.currentUser else null
+            check(user?.uid==expectedUid)
+            val current=requireNotNull(user)
+            val email=requireNotNull(current.email)
+            await(current.reauthenticate(EmailAuthProvider.getCredential(email,password)))
+            check(auth.currentUser?.uid==expectedUid)
+            requireNotNull(await(current.getIdToken(true)).token)
+            check(auth.currentUser?.uid==expectedUid)
         }
         override fun currentUid():String?=if(available)auth.currentUser?.uid else null
         override suspend fun runtimeCredentials(expectedUid:String):RuntimeCredentials?{

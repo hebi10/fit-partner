@@ -201,6 +201,15 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
      * First delete the owner's key. If SQL deletion fails, rows remain unreadable and purge may be retried.
      * Does not delete remote account/profile/photos.
      */
+    /** Explicit owner export is independent of paid access and health-consent renewal.
+     * Internal sync metadata, owner key and encryption metadata never leave the database.
+     */
+    suspend fun exportLocalRecords():org.json.JSONArray=operation(false){dao->
+        val entries=all(dao).filter{it.kind!="sync-meta"}.sortedWith(compareBy<Entry>{it.kind}.thenBy{it.id})
+        org.json.JSONArray().apply{entries.forEach{e->
+            put(JSONObject().put("kind",e.kind).put("id",e.id).put("value",JSONObject(e.value)))
+        }}
+    }
     suspend fun purge()=operation(false){dao->
         cipher.destroyKey()
         dao.purge(owner)
