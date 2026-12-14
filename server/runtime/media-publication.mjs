@@ -9,6 +9,15 @@ function checkCommunity(a,owner){
  if(!a||a.ownerKey!==owner||a.active!==true||a.adultConfirmed!==true||a.termsAccepted!==true||a.privacyAccepted!==true||a.consentVersion!=='v1'||a.communityConsent!==true)fail(403,'community_consent_required');
 }
 const blocks=(a,b)=>digest([a,b]);
+function blockRecord(value,id,owner){
+ if(!value)return null;
+ if(value.owner!==owner||!postId(value.blocked)||value.blocked===owner||blocks(owner,value.blocked)!==id||
+    !validInt(value.at,0,Number.MAX_SAFE_INTEGER)||!validInt(value.revision??1,1)||
+    (value.active!==undefined&&typeof value.active!=='boolean'))fail(503,'block_integrity_error');
+ return {...value,active:value.active!==false,revision:value.revision??1};
+}
+function blockView(b,id){return {id,revision:b.revision,at:b.at}}
+function blockOwner(a,owner){if(!a||a.ownerKey!==owner||!validInt(a.revision,1))fail(404,'account_not_found')}
 const states=['pending_review','published','reported','hidden','withdrawn'];
 const hasImage=p=>p.kind!=='text';
 export function validCommunityCaption(value,withImage){
@@ -146,7 +155,7 @@ export class RuntimeMediaPublication{
   const [v,a,b1,b2,reaction]=await Promise.all([tx.get(accountRef(this.#db,viewer)),tx.get(accountRef(this.#db,p.owner)),tx.get(this.#block(viewer,p.owner)),tx.get(this.#block(p.owner,viewer)),tx.get(this.#reaction(id,viewer))]);
   let image;
   try{checkCommunity(row(v),viewer);image=await this.#source(tx,p,row(a));}catch{fail(404,'publication_not_found')}
-  if(b1.exists||b2.exists)fail(404,'publication_not_found');
+  if(blockRecord(row(b1),blocks(viewer,p.owner),viewer)?.active||blockRecord(row(b2),blocks(p.owner,viewer),p.owner)?.active)fail(404,'publication_not_found');
   return {p,image,cheered:reaction.exists};
  }
  async read(uid,id,{includeImage=false}={}){
@@ -270,12 +279,60 @@ export class RuntimeMediaPublication{
   });
  }
  async block(uid,input){
-  if(!exact(input,['postId'])||!postId(input.postId))fail(400,'invalid_block');
+  if((!exact(input,['postId'])&&!exact(input,['postId','includeBlock']))||!postId(input.postId)||(input.includeBlock!==undefined&&input.includeBlock!==true))fail(400,'invalid_block');
   const viewer=ownerKey(uid);
   return this.#db.runTransaction(async tx=>{
-   const {p}=await this.#visible(tx,viewer,input.postId);if(p.owner===viewer)fail(400,'self_block');
-   tx.set(this.#block(viewer,p.owner),{owner:viewer,blocked:p.owner,at:this.#clock()});
-   return {blocked:true};
+   // New blocks require a visible post. A repeated request may confirm an already-owned active block.
+   const p=row(await tx.get(this.#post(input.postId)));
+   if(!p||!postId(p.owner))fail(404,'publication_not_found');
+   if(p.owner===viewer)fail(400,'self_block');
+   const account=row(await tx.get(accountRef(this.#db,viewer)));checkCommunity(account,viewer);
+   const ref=this.#block(viewer,p.owner),prior=blockRecord(row(await tx.get(ref)),ref.id,viewer);
+   if(prior?.active){
+    if(prior.sourcePostId!==input.postId)fail(404,'publication_not_found');
+    return {blocked:true,...(input.includeBlock?{block:blockView(prior,ref.id)}:{})};
+   }
+   const {p:visible}=await this.#visible(tx,viewer,input.postId);
+   if(visible.owner!==p.owner)fail(409,'publication_conflict');
+   const revision=(prior?.revision??0)+1,now=this.#clock();
+   if(!validInt(revision,1)||!validInt(now,0,Number.MAX_SAFE_INTEGER))fail(503,'block_integrity_error');
+   const next={owner:viewer,blocked:p.owner,at:now,active:true,revision,sourcePostId:input.postId};
+   tx.set(ref,next);
+   return {blocked:true,...(input.includeBlock?{block:blockView(next,ref.id)}:{})};
+  });
+ }
+ async blocked(uid,input){
+  if(!exact(input,['cursor','limit'])||!validInt(input.limit,1,30)||(input.cursor!==null&&!postId(input.cursor)))fail(400,'invalid_block_page');
+  const owner=ownerKey(uid);
+  // Keep dependency-free policy tests loadable; the existing Admin SDK is needed only for the live query.
+  const {FieldPath}=await import('firebase-admin/firestore');
+  return this.#db.runTransaction(async tx=>{
+   blockOwner(row(await tx.get(accountRef(this.#db,owner))),owner);
+   // Owner-scoped pagination over both active blocks and revision tombstones; no target identifiers returned.
+   let q=this.#db.collection('runtimeCommunityBlocks').where('owner','==',owner).orderBy(FieldPath.documentId());
+   if(input.cursor)q=q.startAfter(input.cursor);
+   const page=await tx.get(q.limit(input.limit)),items=[];
+   for(const d of page.docs){
+    const b=blockRecord(d.data(),d.id,owner);
+    if(b.active)items.push(blockView(b,d.id));
+   }
+   return {items,cursor:page.size===input.limit?page.docs.at(-1).id:null};
+  });
+ }
+ async unblock(uid,input){
+  if(!exact(input,['blockId','expectedRevision'])||!postId(input.blockId)||!validInt(input.expectedRevision,1))fail(400,'invalid_unblock');
+  const owner=ownerKey(uid),ref=this.#db.doc('runtimeCommunityBlocks/'+input.blockId);
+  return this.#db.runTransaction(async tx=>{
+   const [a,s]=await Promise.all([tx.get(accountRef(this.#db,owner)),tx.get(ref)]);blockOwner(row(a),owner);
+   const raw=row(s);
+   if(!raw||raw.owner!==owner)fail(404,'block_not_found');
+   const b=blockRecord(raw,ref.id,owner);
+   if(!b.active&&b.revision===input.expectedRevision+1)return {id:ref.id,revision:b.revision,active:false};
+   if(!b.active||b.revision!==input.expectedRevision)fail(409,'block_revision_conflict');
+   const revision=b.revision+1;
+   if(!validInt(revision,1))fail(503,'block_integrity_error');
+   tx.set(ref,{owner:b.owner,blocked:b.blocked,at:b.at,active:false,revision});
+   return {id:ref.id,revision,active:false};
   });
  }
 }

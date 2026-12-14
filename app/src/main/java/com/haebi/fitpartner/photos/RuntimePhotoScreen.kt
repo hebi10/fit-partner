@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -84,6 +86,9 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
     var consentDialog by remember{mutableStateOf<Boolean?>(null)}
     var consentChange by remember{mutableStateOf<ConfirmedConsent?>(null)}
     var delete by remember{mutableStateOf<RemotePhoto?>(null)}
+    var editMemo by remember{mutableStateOf<RemotePhoto?>(null)}
+    var memoDraft by remember{mutableStateOf("")}
+    var download by remember{mutableStateOf<RemotePhoto?>(null)}
     var busy by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf("")}
     var estimate by remember{mutableStateOf<NutritionRange?>(null)}
@@ -99,14 +104,14 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
     fun readable()=owner()&&photoReadAllowed(currentAccount)&&currentAccess.healthAllowed()&&consentChange==null
     fun aiAllowed()=readable()&&nutrition!=null&&mealPhotoAllowed(currentAccount)
     fun clearEstimate(){estimate=null;analyzed=null;confirmedFood=false;confirmedEstimate=false;food="";grams=""}
-    fun clearImages(){pending?.clean?.png?.fill(0);pending=null;viewed=emptyList();confirmedUpload=false;clearEstimate()}
+    fun clearImages(){pending?.clean?.png?.fill(0);pending=null;viewed=emptyList();confirmedUpload=false;editMemo=null;memoDraft="";download=null;clearEstimate()}
     val latestPending by rememberUpdatedState(pending)
     DisposableEffect(access.uid){onDispose{latestPending?.clean?.png?.fill(0)}}
     LaunchedEffect(account.accountRevision,account.photoConsent,account.aiConsent,account.features,account.serviceState){
         val change=consentChange
         if(change!=null&&account.accountRevision>=change.revision&&account.photoConsent==change.accepted)consentChange=null
         if(!photoReadAllowed(account)||!access.healthAllowed()){
-            clearImages();rows=rows.map{it.copy(memo="")}
+            clearImages();rows=rows.map{it.copy(memo="",memoRevision=1)}
         }
         else if(!mealPhotoAllowed(account))clearEstimate()
     }
@@ -114,9 +119,10 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
         check(owner())
         val result=client.list(access.uid)
         check(owner())
-        rows=result
-        viewed=viewed.filter{v->result.any{it==v.photo}&&readable()}
-        if(analyzed?.let{a->result.none{it==a}}==true)clearEstimate()
+        rows=if(readable())result else result.map{it.copy(memo="",memoRevision=1)}
+        viewed=if(readable())viewed.mapNotNull{v->rows.firstOrNull{samePhotoImage(it,v.photo)}?.let{ViewedPhoto(it,v.bitmap)}}else emptyList()
+        analyzed?.let{a->val current=rows.firstOrNull{samePhotoImage(it,a)}
+            if(current==null||!readable())clearEstimate()else analyzed=current}
     }
     fun run(action:suspend()->Unit){
         if(busy||!owner())return
@@ -205,6 +211,8 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
             if(readable()&&photo.memo.isNotBlank())Text(photo.memo)
             Text(when(photo.state){"ready"->"비공개 저장";"staging"->"저장 처리 확인 필요";else->"삭제 처리 확인 필요"})
             if(readable()&&photo.state=="ready"){
+                PhotoButton("메모 수정","runtime_photo_edit_memo_"+photo.id,!locked){editMemo=photo;memoDraft=photo.memo}
+                PhotoButton("기기에 다운로드","runtime_photo_download_"+photo.id,!locked){download=photo}
                 PhotoButton("사진 보기","runtime_photo_view_"+photo.id,!locked){run{
                     check(readable());val b=client.read(access.uid,photo);check(readable())
                     clearEstimate();viewed=listOf(ViewedPhoto(photo,b))
@@ -297,8 +305,47 @@ private data class ConfirmedConsent(val revision:Long,val accepted:Boolean)
                 onRefresh()
             }
         },enabled=!locked){Text(if(accepted)"동의" else "철회")}},dismissButton={TextButton(onClick={consentDialog=null}){Text("취소")}})}
+    editMemo?.takeIf{readable()}?.let{photo->AlertDialog(onDismissRequest={editMemo=null;memoDraft=""},
+        title={Text("비공개 사진 메모 수정")},text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("메모는 소유자에게만 표시되며 이미지와 공개 게시물은 변경하지 않습니다.")
+                OutlinedTextField(memoDraft,{memoDraft=it.take(200)},singleLine=true,enabled=!locked,
+                    label={Text("메모 (비우면 삭제)")},keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),
+                    keyboardActions=KeyboardActions(onDone={focus.clearFocus();keyboard?.hide()}),
+                    modifier=Modifier.fillMaxWidth().testTag("runtime_photo_memo_edit_input"))
+                Text(memoDraft.length.toString()+"/200")
+            }
+        },
+        confirmButton={TextButton(onClick={
+            val value=memoDraft.trim();if(!readable()||!validPhotoMemo(value))return@TextButton
+            editMemo=null;memoDraft=""
+            run{
+                val updated=client.editMemo(access.uid,photo,value);check(readable())
+                rows=rows.map{if(it.id==updated.id)updated else it}
+                viewed=viewed.map{if(samePhotoImage(it.photo,updated))ViewedPhoto(updated,it.bitmap)else it}
+                if(analyzed?.let{samePhotoImage(it,updated)}==true)analyzed=updated
+                notice="비공개 사진 메모를 저장했습니다."
+            }
+        },enabled=!locked&&validPhotoMemo(memoDraft.trim()),modifier=Modifier.testTag("runtime_photo_confirm_memo")){Text("저장")}},
+        dismissButton={TextButton(onClick={editMemo=null;memoDraft=""}){Text("취소")}})}
+    download?.takeIf{readable()}?.let{photo->AlertDialog(onDismissRequest={download=null},
+        title={Text("기기에 사진 다운로드")},text={Text("메타데이터가 제거된 서버 사본(PNG)을 갤러리의 FitPartner 폴더에 저장합니다. 다른 앱에서도 볼 수 있는 별도 사본이며, 서버에서 사진을 삭제하거나 동의를 철회해도 기기에 저장된 사본은 남습니다. 메모는 파일에 포함되지 않습니다.")},
+        confirmButton={TextButton(onClick={
+            download=null
+            if(!readable())return@TextButton
+            run{
+                check(readable())
+                val png=client.readPng(access.uid,photo)
+                try{
+                    check(readable())
+                    PrivatePhotoDownload(ctx).save(photo,png){readable()}
+                    notice="갤러리의 FitPartner 폴더에 사진을 저장했습니다."
+                }finally{png.fill(0)}
+            }
+        },enabled=!locked,modifier=Modifier.testTag("runtime_photo_confirm_download")){Text("다운로드")}},
+        dismissButton={TextButton(onClick={download=null}){Text("취소")}})}
     delete?.let{photo->AlertDialog(onDismissRequest={delete=null},title={Text("비공개 사진 삭제")},
-        text={Text("선택한 서버 사본의 삭제를 요청합니다. 기기의 원본과 이미 저장한 식단 기록은 삭제하지 않습니다.")},
+        text={Text("선택한 서버 사본의 삭제를 요청합니다. 기기의 원본, 다운로드한 사본 및 이미 저장한 식단 기록은 삭제하지 않습니다.")},
         confirmButton={TextButton(onClick={delete=null;viewed=viewed.filterNot{it.photo.id==photo.id};clearEstimate();run{
             val result=client.remove(access.uid,photo);load()
             notice=if(result.deleted)"서버 사진 삭제를 확인했습니다." else "삭제 처리 중입니다. 목록에서 다시 확인하세요."

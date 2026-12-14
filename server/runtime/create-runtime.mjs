@@ -124,6 +124,7 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
        case '/v1/media/upload':return privateMedia.upload(uid,b);
        case '/v1/media/read':if(!exact(b,['photoId']))fail(400,'invalid_photo_request');return privateMedia.read(uid,b.photoId);
        case '/v1/media/remove':if(!exact(b,['photoId','expectedRevision']))fail(400,'invalid_photo_request');return privateMedia.remove(uid,b.photoId,b.expectedRevision);
+       case '/v1/media/memo':return privateMedia.editMemo(uid,b);
        case '/v1/media/list':if(!exact(b,[]))fail(400,'invalid_photo_request');return privateMedia.list(uid);
        default:fail(404,'unknown_route');
       }
@@ -148,6 +149,8 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
        case '/v1/community-media/withdraw':return publication.withdraw(uid,b);
        case '/v1/community-media/report':return publication.report(uid,b);
        case '/v1/community-media/block':return publication.block(uid,b);
+       case '/v1/community-media/blocked':return publication.blocked(uid,b);
+       case '/v1/community-media/unblock':return publication.unblock(uid,b);
        default:fail(404,'unknown_route');
       }
     }

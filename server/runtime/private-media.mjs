@@ -20,7 +20,9 @@ export function assertReadyPhoto(row,owner,id){
     !photoId(row.sha256)||!validGeneration(row.generation)||!allowedPurpose.has(row.purpose)||
     row.objectName!==objectName(owner,id)||!validInt(row.bytes,1,MAX_IMAGE_BYTES))fail(404,'photo_not_found');
 }
-function publicPhoto(row){return {id:row.id,purpose:row.purpose,revision:row.revision,date:row.date,width:row.width,height:row.height,state:row.state,...(typeof row.memo==='string'?{memo:row.memo}:{})};}
+function validMemo(v){return typeof v==='string'&&v.length<=200&&!/[\u0000-\u001f\u007f-\u009f]/.test(v)}
+function memoRevision(row){const revision=row.memoRevision??1;if(!validInt(revision,1))fail(503,'photo_memo_integrity');return revision}
+function publicPhoto(row){return {id:row.id,purpose:row.purpose,revision:row.revision,date:row.date,width:row.width,height:row.height,state:row.state,...(typeof row.memo==='string'?{memo:row.memo}:{}),...(row.memoRevision!==undefined?{memoRevision:memoRevision(row)}:{})};}
 function localDate(v){
  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))fail(400,'invalid_photo_date');
  const n=Date.parse(v+'T00:00:00Z');if(!Number.isFinite(n)||new Date(n).toISOString().slice(0,10)!==v)fail(400,'invalid_photo_date');
@@ -50,7 +52,7 @@ export class RuntimePrivateMedia{
   const owner=ownerKey(uid),id=digest(['photo',owner,input.requestKey]),ref=photoRef(this.#db,id),aRef=accountRef(this.#db,owner),quotaRef=this.#db.doc('runtimePhotoQuota/'+owner);
   const date=localDate(input.date),image=decodePhotoInput(input.imageBase64);
   const memo=input.memo;
-  if(memo!==undefined&&(typeof memo!=='string'||memo.length>200||/[\u0000-\u001f\u007f-\u009f]/.test(memo)))fail(400,'invalid_photo_memo');
+  if(memo!==undefined&&!validMemo(memo))fail(400,'invalid_photo_memo');
   // Preserve the old request fingerprint for clients that did not send a memo.
   const fingerprint=digest(memo===undefined?[image.sha256,input.purpose,date]:[image.sha256,input.purpose,date,memo]);
   const reservation=await this.#db.runTransaction(async tx=>{
@@ -83,18 +85,37 @@ export class RuntimePrivateMedia{
    return eligible?{...publicPhoto(next),replay:false}:{id,state:'deleting',requiresCleanup:true};
   });
  }
+ /** Memo metadata is private and independently versioned: do not invalidate the immutable image
+  * publication grant, image fingerprint, or already consumed AI analysis request.
+  */
+ async editMemo(uid,input){
+  if(!exact(input,['photoId','expectedRevision','expectedMemoRevision','memo'])||!validInt(input.expectedRevision,1)||
+     !validInt(input.expectedMemoRevision,1)||!validMemo(input.memo))fail(400,'invalid_photo_memo_request');
+  const owner=ownerKey(uid),ref=photoRef(this.#db,input.photoId),aRef=accountRef(this.#db,owner);
+  return this.#db.runTransaction(async tx=>{
+   const [a,p]=await Promise.all([tx.get(aRef),tx.get(ref)]);
+   assertPhotoAccount(rowData(a),owner,{read:true});const r=rowData(p);assertReadyPhoto(r,owner,input.photoId);
+   const version=memoRevision(r);
+   if(r.revision!==input.expectedRevision||version!==input.expectedMemoRevision)fail(409,'photo_memo_conflict');
+   if((r.memo??'')===input.memo)return publicPhoto(r);
+   if(!validInt(version+1,1))fail(503,'photo_memo_integrity');
+   const next={...r,memo:input.memo,memoRevision:version+1};
+   tx.set(ref,next);return publicPhoto(next);
+  });
+ }
  async read(uid,id){
   const owner=ownerKey(uid),ref=photoRef(this.#db,id),aRef=accountRef(this.#db,owner);
-  const row=await this.#db.runTransaction(async tx=>{
+  const snapshot=await this.#db.runTransaction(async tx=>{
    const [a,p]=await Promise.all([tx.get(aRef),tx.get(ref)]);
-   assertPhotoAccount(rowData(a),owner,{read:true});const r=rowData(p);assertReadyPhoto(r,owner,id);return r;
+   const account=rowData(a);assertPhotoAccount(account,owner,{read:true});const r=rowData(p);assertReadyPhoto(r,owner,id);return {row:r,epoch:account.photoEpoch??0};
   });
+  const row=snapshot.row;
   const bytes=await this.#objects.get(row.objectName,row.generation,row.bytes);
   if(!Buffer.isBuffer(bytes)||bytes.length!==row.bytes||imageHash(bytes)!==row.sha256)fail(503,'photo_integrity_error');
   await this.#db.runTransaction(async tx=>{
    const [a,p]=await Promise.all([tx.get(aRef),tx.get(ref)]);
-   assertPhotoAccount(rowData(a),owner,{read:true});const r=rowData(p);assertReadyPhoto(r,owner,id);
-   if(r.revision!==row.revision||r.generation!==row.generation)fail(409,'photo_changed');
+   const account=rowData(a);assertPhotoAccount(account,owner,{read:true});const r=rowData(p);assertReadyPhoto(r,owner,id);
+   if((account.photoEpoch??0)!==snapshot.epoch||r.revision!==row.revision||r.generation!==row.generation||memoRevision(r)!==memoRevision(row))fail(409,'photo_changed');
   });
   return {...publicPhoto(row),imageBase64:bytes.toString('base64')};
  }
@@ -111,7 +132,7 @@ export class RuntimePrivateMedia{
    try{assertPhotoAccount(account,owner,{read:true});mayRead=true}catch{/* deletion metadata remains available */}
    return results.docs.map(d=>{
     const photo=publicPhoto(d.data());
-    if(!mayRead)delete photo.memo;
+    if(!mayRead){delete photo.memo;delete photo.memoRevision;}
     return photo;
    }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
   });

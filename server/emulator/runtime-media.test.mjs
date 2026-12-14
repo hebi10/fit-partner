@@ -62,10 +62,34 @@ test('private media lifecycle, moderated publication, consent epoch and shared m
  await community.review(m,{postId:post.id,expectedRevision:1,decision:'approve'});
  assert.equal((await community.feed(b,{cursor:null,limit:10})).items[0].id,post.id);
  assert.equal((await community.read(b,post.id,{includeImage:true})).imageBase64,image().toString('base64'));
+ // A private memo is independent of the image generation and public grant.
+ await media.consent(c,{version:'v1',accepted:true,expectedRevision:1});
+ const edit={photoId:photo.id,expectedRevision:photo.revision,expectedMemoRevision:1,memo:'수정된 합성 메모'};
+ await reject(media.editMemo(c,edit),'photo_not_found');
+ await reject(media.editMemo(a,{...edit,memo:'a'.repeat(201)}),'invalid_photo_memo_request');
+ await reject(media.editMemo(a,{...edit,memo:'bad\nmemo'}),'invalid_photo_memo_request');
+ const updated=await media.editMemo(a,edit);
+ assert.equal(updated.memoRevision,2);assert.equal(updated.revision,photo.revision);assert.equal(updated.memo,edit.memo);
+ await reject(media.editMemo(a,{...edit,memo:'stale'}),'photo_memo_conflict');
+ const replay=await media.upload(a,req);
+ assert.equal(replay.replay,true);assert.equal(replay.memo,edit.memo);assert.equal(replay.memoRevision,2);assert.equal(putCalls,1);
+ const current={...edit,expectedMemoRevision:2};
+ assert.deepEqual(await media.editMemo(a,current),updated);
+ const raced=await Promise.allSettled([media.editMemo(a,{...current,memo:'합성 A'}),media.editMemo(a,{...current,memo:'합성 B'})]);
+ assert.equal(raced.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(raced.filter(x=>x.status==='rejected'&&x.reason.code==='photo_memo_conflict').length,1);
+ const cleared=await media.editMemo(a,{...current,expectedMemoRevision:3,memo:''});
+ assert.equal(cleared.memo,'');assert.equal(cleared.memoRevision,4);assert.equal(cleared.revision,photo.revision);
+ const readback=await media.read(a,photo.id);assert.equal(readback.memo,'');assert.equal(readback.imageBase64,image().toString('base64'));
+ const visible=await community.read(b,post.id,{includeImage:true});
+ assert.equal(visible.imageBase64,image().toString('base64'));assert.equal(Object.hasOwn(visible,'memo'),false);assert.equal(Object.hasOwn(visible,'memoRevision'),false);
+
  await community.report(b,{postId:post.id,reason:'privacy'});await reject(community.read(b,post.id),'publication_not_found');
  await community.review(m,{postId:post.id,expectedRevision:3,decision:'approve'});
  await media.consent(a,{version:'v1',accepted:false,expectedRevision:3});await reject(community.read(b,post.id),'publication_not_found');
  assert.equal(Object.hasOwn((await media.list(a))[0],'memo'),false);
+ assert.equal(Object.hasOwn((await media.list(a))[0],'memoRevision'),false);
+ await reject(media.editMemo(a,{...edit,expectedMemoRevision:4}),'photo_consent_required');
  await reject(media.read(a,photo.id),'photo_consent_required');
  await media.consent(a,{version:'v1',accepted:true,expectedRevision:4});await reject(community.read(b,post.id),'publication_not_found');
  const post2=await community.submit(a,{...submit,requestKey:'fixture-post-002'});
@@ -73,7 +97,7 @@ test('private media lifecycle, moderated publication, consent epoch and shared m
  await community.block(b,{postId:post2.id});await reject(community.read(b,post2.id),'publication_not_found');
  const post3=await community.submit(a,{...submit,requestKey:'fixture-post-003'});
  await community.review(m,{postId:post3.id,expectedRevision:1,decision:'approve'});
- await community.consent(c,{version:'v1',accepted:true,expectedRevision:1});
+ await community.consent(c,{version:'v1',accepted:true,expectedRevision:2});
  assert.equal((await community.read(c,post3.id)).id,post3.id);
  failDelete=true;const pending=await media.remove(a,photo.id,photo.revision);assert.equal(pending.state,'deleting');
  await reject(community.read(c,post3.id),'publication_not_found');
