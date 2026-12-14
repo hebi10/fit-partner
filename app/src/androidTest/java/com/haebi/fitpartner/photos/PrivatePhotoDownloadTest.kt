@@ -39,7 +39,7 @@ class PrivatePhotoDownloadTest{
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val resolver=ctx.contentResolver
         val clean=png()
-        val photo=RemotePhoto(id,PhotoPurpose.PROGRESS,date,2,1,1,"합성 메모")
+        val photo=RemotePhoto(id,PhotoPurpose.PROGRESS,date,2,1,1,state="ready",memo="합성 메모")
         validateDownloadPng(clean,1,1)
         assertFalse(runCatching{validateDownloadPng(png(true),1,1)}.isSuccess)
         assertFalse(runCatching{validateDownloadPng(clean+byteArrayOf(1),1,1)}.isSuccess)
@@ -61,7 +61,7 @@ class PrivatePhotoDownloadTest{
     }
     @Test fun memoEditKeepsImageRevisionAndRequiresFreshMatchingPng()=runBlocking{
         val clean=png()
-        val saved=RemotePhoto(id,PhotoPurpose.PROGRESS,date,2,1,1,"합성 메모")
+        val saved=RemotePhoto(id,PhotoPurpose.PROGRESS,date,2,1,1,state="ready",memo="합성 메모")
         var version=1L;var memo=saved.memo
         fun row()=JSONObject().put("id",id).put("purpose","progress").put("date",date.toString())
             .put("revision",2).put("width",1).put("height",1).put("state","ready").put("memo",memo).put("memoRevision",version)
