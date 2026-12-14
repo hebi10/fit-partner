@@ -53,6 +53,12 @@ enum class RuntimeRoute(val method:String,val path:String) {
     RECORDS_READ("POST","/v1/records/read"),
     RECORDS_WRITE("POST","/v1/records/write"),
     RECORDS_ERASE("POST","/v1/records/erase"),
+    RECORDS_V2_MANIFEST("POST","/v1/records/v2/manifest"),
+    RECORDS_V2_PAGE("POST","/v1/records/v2/page"),
+    RECORDS_V2_BEGIN("POST","/v1/records/v2/begin"),
+    RECORDS_V2_STAGE("POST","/v1/records/v2/stage"),
+    RECORDS_V2_COMMIT("POST","/v1/records/v2/commit"),
+    RECORDS_V2_DISCARD("POST","/v1/records/v2/discard"),
     CHALLENGE_WEEK("POST","/v1/challenge/week"),
     CHALLENGE_CONSENT("POST","/v1/challenge/consent"),
     CHALLENGE_START("POST","/v1/challenge/start"),
@@ -107,7 +113,7 @@ class RuntimeHttpsClient(
                 if(body!=null){
                     val bytes=body.toString().toByteArray(Charsets.UTF_8)
                     // Larger JSON is restricted to the authenticated, bounded image upload route.
-                    val limit=when(route){RuntimeRoute.MEDIA_UPLOAD->MEDIA_JSON_LIMIT;RuntimeRoute.RECORDS_WRITE->com.haebi.fitpartner.records.SYNC_HTTP_LIMIT;else->64*1024}
+                    val limit=when(route){RuntimeRoute.MEDIA_UPLOAD->MEDIA_JSON_LIMIT;RuntimeRoute.RECORDS_WRITE,RuntimeRoute.RECORDS_V2_STAGE->com.haebi.fitpartner.records.SYNC_HTTP_LIMIT;else->64*1024}
                     require(bytes.size<=limit)
                     connection.doOutput=true
                     connection.setRequestProperty("Content-Type","application/json; charset=utf-8")

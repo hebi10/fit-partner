@@ -5,9 +5,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-internal const val MAX_SYNC_ENTRIES=256
-internal const val MAX_SYNC_BYTES=384*1024
-internal const val SYNC_HTTP_LIMIT=MAX_SYNC_BYTES+8192
+internal const val SYNC_PAGE_ENTRIES=256
+internal const val SYNC_PAGE_BYTES=384*1024
+internal const val SYNC_MAX_PARTS=32
+internal const val MAX_SYNC_ENTRIES=4000
+internal const val MAX_SYNC_BYTES=2*1024*1024
+internal const val SYNC_HTTP_LIMIT=SYNC_PAGE_BYTES+8192
 internal val syncKinds=setOf("checkin","meal","workout","session","report-selection","report-archive")
 private const val DELETED="deleted"
 
@@ -78,6 +81,32 @@ internal class SyncBundle(input:List<SyncEntry>){
         }
     }
 }
+/** Keep the old transport limits per page, regardless of the total backup size. */
+internal fun syncPages(entries:List<SyncEntry>):List<List<SyncEntry>>{
+    val pages=mutableListOf<List<SyncEntry>>()
+    var batch=mutableListOf<SyncEntry>()
+    var bytes=2
+    for(e in entries.sortedBy{it.key}){
+        val size=e.json().toString().toByteArray(Charsets.UTF_8).size
+        require(size+2<=SYNC_PAGE_BYTES)
+        if(batch.isNotEmpty()&&(batch.size==SYNC_PAGE_ENTRIES||bytes+size+1>SYNC_PAGE_BYTES)){
+            pages+=batch;batch=mutableListOf();bytes=2
+        }
+        bytes+=size+(if(batch.isEmpty())0 else 1);batch+=e
+    }
+    if(batch.isNotEmpty())pages+=batch
+    require(pages.size<=SYNC_MAX_PARTS)
+    return pages
+}
+internal fun changedSyncEntries(remote:SyncBundle,desired:SyncBundle):List<SyncEntry>{
+    val old=remote.entries.associateBy{it.key}
+    val next=desired.entries.associateBy{it.key}
+    require(next.keys.containsAll(old.keys)){"Deletion must use a tombstone"}
+    return desired.entries.filter{old[it.key]!=it}
+}
+internal fun legacySyncFits(bundle:SyncBundle)=bundle.entries.size<=SYNC_PAGE_ENTRIES&&
+    bundle.json().toString().toByteArray(Charsets.UTF_8).size<=SYNC_PAGE_BYTES
+
 internal data class SyncBaseline(val revision:Long,val epoch:Long,val markers:Map<SyncKey,String>){
     init{
         require(revision in 0..1_000_000_000_000L&&epoch in 0..revision&&markers.size<=MAX_SYNC_ENTRIES)
