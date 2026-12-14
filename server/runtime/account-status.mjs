@@ -10,6 +10,7 @@ export function accountStatus(account,owner,{billing,features={},now}){
    mealText:features.profile===true&&features.mealText===true,
    recordSync:features.profile===true&&features.recordSync===true,
    recordSyncV2:features.profile===true&&features.recordSync===true&&features.recordSyncV2===true,
+   accountDeletion:features.profile===true&&features.accountDeletion===true,
    workoutChallenge:features.profile===true&&features.planGeneration===true&&features.privateMedia===true&&features.mediaPublication===true&&features.workoutChallenge===true,
    billingRefresh:features.billingRefresh===true,billingPurchase:features.profile===true&&features.billingRefresh===true&&features.billingPurchase===true,privateMedia:features.privateMedia===true,
    mediaPublication:features.privateMedia===true&&features.mediaPublication===true,

@@ -10,6 +10,7 @@ const routes=new Map([
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
  '/v1/challenge/week','/v1/challenge/consent','/v1/challenge/start','/v1/challenge/event','/v1/community-media/submit-summary',
+ '/v1/privacy/status','/v1/privacy/request','/v1/privacy/advance',
  '/v1/records/status','/v1/records/consent','/v1/records/read','/v1/records/write','/v1/records/erase',
  '/v1/records/v2/manifest','/v1/records/v2/page','/v1/records/v2/begin','/v1/records/v2/stage','/v1/records/v2/commit','/v1/records/v2/discard',
  '/v1/community-media/report','/v1/community-media/block','/v1/community-media/blocked','/v1/community-media/unblock','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])

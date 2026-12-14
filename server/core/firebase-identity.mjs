@@ -1,6 +1,6 @@
 import { PolicyError } from './policy.mjs';
 
-export function createFirebaseIdentityVerifier({ auth, appCheck, allowedAppIds }) {
+export function createFirebaseIdentityVerifier({ auth, appCheck, allowedAppIds, recentAuthMs=null, clock=()=>Date.now() }) {
   if (typeof auth?.verifyIdToken !== 'function' || typeof appCheck?.verifyToken !== 'function' ||
       !Array.isArray(allowedAppIds) || !allowedAppIds.length || allowedAppIds.some(v=>typeof v!=='string'||!v)) throw new Error('Firebase verifier configuration required');
   const appIds = new Set(allowedAppIds);
@@ -18,6 +18,11 @@ export function createFirebaseIdentityVerifier({ auth, appCheck, allowedAppIds }
     }
     if (typeof token?.uid !== 'string' || !token.uid || token.uid.length>128 ||
         !appIds.has(checkedApp?.appId)) throw new PolicyError(403,'identity_not_allowed');
+    if(recentAuthMs!==null){
+      const now=clock(),at=token.auth_time;
+      if(!Number.isSafeInteger(recentAuthMs)||recentAuthMs<=0||!Number.isSafeInteger(now)||!Number.isSafeInteger(at)||at<0||
+         at*1000>now||now-at*1000>recentAuthMs)throw new PolicyError(401,'recent_auth_required');
+    }
     return token.uid;
   };
 }

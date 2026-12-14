@@ -9,6 +9,7 @@ import {RuntimeAccountProfile,createProfileRuntimeHandler} from './account-profi
 import {fail} from './runtime-contract.mjs';
 import {RuntimeRateLimiter} from './rate-limit.mjs';
 import {RuntimeRecordSync} from './record-sync.mjs';
+import {RuntimeAccountPrivacy} from './account-privacy.mjs';
 import {RuntimeWorkoutAttendance} from './workout-attendance.mjs';
 import {RuntimePrivateMedia,createPrivateObjectStore} from './private-media.mjs';
 import {RuntimeMediaPublication} from './media-publication.mjs';
@@ -28,8 +29,10 @@ import {createOpenAiMealTextProvider} from './openai-meal-text.mjs';
 export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricing,billing,secrets,play,media,mealPhotoPricing,planPricing,mealTextPricing,recordSync,clock=()=>Date.now()}={}){
   const verifyIdentity=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds});
   const limiter=new RuntimeRateLimiter(db,{clock});
+  let privacy=null;
   const gated=scope=>async headers=>{
     const uid=await verifyIdentity(headers);
+    if(privacy&&scope!=='privacy')await privacy.assertOpen(uid);
     await limiter.check(uid,scope);
     return uid;
   };
@@ -76,7 +79,20 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
         objects,provider:createOpenAiMealPhotoProvider({enabled:true,pricing:mealPhotoPricing,getApiKey:secrets?.readOpenAiKey})});
     }
   }else if(features.mediaPublication===true||features.mealPhoto===true)fail(503,'private_media_required');
+  if(features.accountDeletion===true&&!profile)fail(503,'profile_runtime_disabled');
+  if(features.accountDeletion===true)privacy=new RuntimeAccountPrivacy(db,{clock,media:privateMedia});
+  const verifyRecent=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds,recentAuthMs:5*60*1000,clock});
   return async request=>{
+    if(request?.path?.startsWith('/v1/privacy/')){
+      if(!privacy)fail(503,'account_deletion_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const uid=request.path==='/v1/privacy/request'?await verifyRecent(request.headers):await gated('privacy')(request.headers);
+      if(request.path==='/v1/privacy/request'){await limiter.check(uid,'privacy');return privacy.request(uid,request.body)}
+      if(!exact(request.body,[]))fail(400,'invalid_privacy_request');
+      if(request.path==='/v1/privacy/status')return privacy.status(uid);
+      if(request.path==='/v1/privacy/advance')return privacy.advance(uid);
+      fail(404,'unknown_route');
+    }
     if(request?.path==='/v1/account/status'){
       if(!profile)fail(503,'profile_runtime_disabled');
       if(request.method!=='GET')fail(404,'unknown_route');
