@@ -6,6 +6,8 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Explicit foreground sync only, no background uploads, AI or billing authority. */
 class RuntimeRecordSyncClient(private val transport:RuntimeTransport){
@@ -62,20 +64,20 @@ class RuntimeRecordSyncClient(private val transport:RuntimeTransport){
             require(metaOnly(j)==meta&&j.long("index")==index.toLong()&&j.long("pages")==pages.toLong())
             val part=j.getJSONArray("entries")
             require(part.length()<=SYNC_PAGE_ENTRIES&&part.toString().toByteArray(Charsets.UTF_8).size<=SYNC_PAGE_BYTES)
-            val bundle=SyncBundle.decode(part)
+            val bundle=withContext(Dispatchers.Default){SyncBundle.decode(part)}
             all+=bundle.entries;require(all.size<=meta.count)
             check(authorized());progress(index+1,pages)
         }
         check(authorized());check(status(uid)==meta);check(authorized())
-        return RemoteSyncSnapshot(meta,SyncBundle(all))
+        return RemoteSyncSnapshot(meta,withContext(Dispatchers.Default){SyncBundle(all)})
     }
     /** Send only changed entries, including explicit tombstones. Stage all parts before one CAS commit. */
     internal suspend fun writeBulk(uid:String,remote:RemoteSyncSnapshot,desired:SyncBundle,authorized:()->Boolean,
         progress:(Int,Int)->Unit={_,_->}):SyncMetadata{
         check(authorized()&&remote.meta.consent)
-        val delta=changedSyncEntries(remote.bundle,desired)
+        val delta=withContext(Dispatchers.Default){changedSyncEntries(remote.bundle,desired)}
         require(delta.isNotEmpty())
-        val pages=syncPages(delta)
+        val pages=withContext(Dispatchers.Default){syncPages(delta)}
         val key=UUID.randomUUID().toString()
         val meta=remote.meta
         fun checkDraft(j:JSONObject,next:Int){
