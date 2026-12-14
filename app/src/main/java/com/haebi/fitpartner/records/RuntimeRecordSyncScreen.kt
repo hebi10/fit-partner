@@ -109,10 +109,13 @@ private fun syncDescription(entry:SyncEntry):String{
             clearPreview();val value=client.status(access.uid);check(owner());meta=value
             notice="서버 백업 상태를 확인했습니다."
         }}
-        transfer?.let{(label,done,total)->
+        val progressState=transfer
+        if(progressState!=null){
+            val (label,done,total)=progressState
             Text(label+" · "+done+"/"+total+"개 분할",modifier=Modifier.testTag("runtime_sync_progress"))
             if(total>0)LinearProgressIndicator(progress={done.toFloat()/total},modifier=Modifier.fillMaxWidth())
-        }?:run{if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())}
+            else if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
+        }else if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(notice.isNotBlank())Text(notice,modifier=Modifier.testTag("runtime_sync_notice"))
         val current=meta
         if(current!=null){
