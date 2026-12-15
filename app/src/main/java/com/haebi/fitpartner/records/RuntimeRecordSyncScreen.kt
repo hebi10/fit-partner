@@ -16,6 +16,8 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.haebi.fitpartner.runtime.RuntimeAccountStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private fun kindLabel(kind:String)=when(kind){
@@ -73,11 +75,16 @@ private fun syncDescription(entry:SyncEntry):String{
     var eraseDialog by remember{mutableStateOf(false)}
     var applyDialog by remember{mutableStateOf(false)}
     var showChanges by remember{mutableStateOf(false)}
+    var changePage by remember{mutableIntStateOf(0)}
+    var conflictPage by remember{mutableIntStateOf(0)}
+    var transfer by remember{mutableStateOf<Triple<String,Int,Int>?>(null)}
+    val pageSize=20
+    val bulk="recordSyncV2" in account.features
     val locked=busy||outerBusy
     fun owner()=latestAccess.uid==access.uid&&latestAccess.currentUid()==access.uid&&latestAccount.registered&&
         "recordSync" in latestAccount.features&&!latestBusy
     fun allowed()=owner()&&latestAccess.healthAllowed()
-    fun clearPreview(){preview=null;choices=emptyMap();applyDialog=false;showChanges=false}
+    fun clearPreview(){preview=null;choices=emptyMap();applyDialog=false;showChanges=false;changePage=0;conflictPage=0}
     LaunchedEffect(account.accountRevision,account.features){meta=null;clearPreview()}
     fun run(action:suspend()->Unit){
         if(busy||!owner())return
@@ -88,7 +95,7 @@ private fun syncDescription(entry:SyncEntry):String{
             catch(_:Exception){
                 meta=null;clearPreview()
                 notice="요청 결과를 확정하지 못했습니다. 기록은 자동으로 다시 전송하지 않습니다. 서버 상태와 변경 사항을 다시 확인해 주세요."
-            }finally{busy=false}
+            }finally{busy=false;transfer=null}
         }
     }
     BackHandler{if(!locked)onClose()}
@@ -96,13 +103,19 @@ private fun syncDescription(entry:SyncEntry):String{
         verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("기록 백업·동기화",style=MaterialTheme.typography.headlineMedium)
         Text("운동·신체·식단 기록과 저장된 보고서를 같은 계정의 서버 백업에 암호화해 보관합니다. 명시적으로 확인할 때만 동기화합니다. 외부 AI에는 전송하지 않습니다.")
-        Text("초기 제한: 삭제 표시를 포함해 최대 256개, 384 KiB. 진행 중인 운동은 완료 또는 종료한 뒤 진행하세요.")
+        Text(if(bulk)"삭제 표시 포함 최대 4,000개·2 MiB. 백업은 분할 조회하며 변경된 기록만 전송합니다. 진행 중인 운동은 먼저 완료 또는 종료하세요." else "기존 백업 한도: 삭제 표시 포함 최대 256개·384 KiB. 진행 중인 운동은 먼저 완료 또는 종료하세요.")
         Text("비공개 사진, 운동 계획 캐시 및 로그인 정보는 이 백업에 포함되지 않습니다.")
         SyncButton("서버 백업 상태 확인","runtime_sync_status",!locked&&owner()){run{
             clearPreview();val value=client.status(access.uid);check(owner());meta=value
             notice="서버 백업 상태를 확인했습니다."
         }}
-        if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
+        val progressState=transfer
+        if(progressState!=null){
+            val (label,done,total)=progressState
+            Text(label+" · "+done+"/"+total+"개 분할",modifier=Modifier.testTag("runtime_sync_progress"))
+            if(total>0)LinearProgressIndicator(progress={done.toFloat()/total},modifier=Modifier.fillMaxWidth())
+            else if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
+        }else if(locked)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(notice.isNotBlank())Text(notice,modifier=Modifier.testTag("runtime_sync_notice"))
         val current=meta
         if(current!=null){
@@ -116,9 +129,12 @@ private fun syncDescription(entry:SyncEntry):String{
                 clearPreview()
                 val local=repo.localSyncSnapshot()
                 check(allowed())
-                val remote=client.read(access.uid)
+                val remote=if(bulk)client.readBulk(access.uid,{allowed()&&"recordSyncV2" in latestAccount.features}){done,total->
+                    transfer=Triple("서버 백업 조회",done,total)
+                }else client.read(access.uid)
                 check(allowed())
-                meta=remote.meta;preview=previewSync(local,remote)
+                val prepared=withContext(Dispatchers.Default){previewSync(local,remote)}
+                check(allowed());meta=remote.meta;preview=prepared
                 notice="변경 사항을 확인했습니다. 아래에서 적용 여부를 선택하세요."
             }}
             else Text("새 백업과 복원은 별도 동의 및 건강정보 처리 동의 후 가능합니다. 동의 철회 후 서버 백업 삭제는 계속 가능합니다.")
@@ -127,22 +143,32 @@ private fun syncDescription(entry:SyncEntry):String{
             HorizontalDivider()
             Text("동기화 미리보기",style=MaterialTheme.typography.titleLarge)
             Text("이 기기 "+value.local.bundle.live.size+"개 · 서버 "+value.remote.bundle.live.size+"개")
-            val before=value.local.bundle.entries.associateBy{it.key}
-            val remoteBefore=value.remote.bundle.entries.associateBy{it.key}
-            val changed=value.merged.filter{e->e.value!=before[e.key]?.value||e.value!=remoteBefore[e.key]?.value}
+            val before=remember(value){value.local.bundle.entries.associateBy{it.key}}
+            val remoteBefore=remember(value){value.remote.bundle.entries.associateBy{it.key}}
+            val changed=remember(value){value.merged.filter{e->e!=before[e.key]||e!=remoteBefore[e.key]}}
             Text("충돌 없이 합칠 수 있는 변경 "+changed.size+"개 · 충돌 "+value.conflicts.size+"개",
                 modifier=Modifier.testTag("runtime_sync_conflicts"))
             if(changed.isNotEmpty()){
                 SyncButton(if(showChanges)"변경 항목 접기" else "변경 항목 상세 확인","runtime_sync_changes",!locked){showChanges=!showChanges}
-                if(showChanges)changed.forEach{e->key(e.key){
-                    Text(kindLabel(e.key.kind)+" · "+if(e.value==null)"삭제 표시" else syncDescription(e))
-                    if(e.value!=before[e.key]?.value)Text("이 기기에도 반영")
-                    if(e.value!=remoteBefore[e.key]?.value)Text("서버에도 반영")
-                }}
+                if(showChanges){
+                    Text("변경 항목 "+(changePage*pageSize+1)+"~"+minOf((changePage+1)*pageSize,changed.size)+" / "+changed.size)
+                    changed.drop(changePage*pageSize).take(pageSize).forEach{e->key(e.key){
+                        Text(kindLabel(e.key.kind)+" · "+if(e.value==null)"삭제 표시" else syncDescription(e))
+                        if(e!=before[e.key])Text("이 기기에도 반영")
+                        if(e!=remoteBefore[e.key])Text("서버에도 반영")
+                    }}
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        TextButton(onClick={changePage--},enabled=!locked&&changePage>0){Text("이전 변경")}
+                        TextButton(onClick={changePage++},enabled=!locked&&(changePage+1)*pageSize<changed.size,
+                            modifier=Modifier.testTag("runtime_sync_changes_next")){Text("다음 변경")}
+                    }
+                }
             }
             if(value.remote.meta.epoch!=(value.local.baseline?.epoch?:0L))
                 Text("서버 백업 삭제 이력이 확인됐습니다. 이전 기기 기록은 직접 선택하지 않으면 다시 올리지 않습니다.")
-            value.conflicts.forEachIndexed{i,c->key(c.key){
+            if(value.conflicts.isNotEmpty())Text("충돌 선택 "+choices.size+" / "+value.conflicts.size+"개")
+            value.conflicts.drop(conflictPage*pageSize).take(pageSize).forEachIndexed{offset,c->key(c.key){
+                val i=conflictPage*pageSize+offset
                 HorizontalDivider()
                 Text(kindLabel(c.key.kind),style=MaterialTheme.typography.titleMedium)
                 Text("이 기기: "+syncDescription(c.local))
@@ -158,15 +184,26 @@ private fun syncDescription(entry:SyncEntry):String{
                     Text("서버 값")
                 }
             }}
-            val ready=choices.size==value.conflicts.size
-            if(ready){
-                val desired=runCatching{value.resolve(choices)}.getOrNull()
-                if(desired!=null){
-                    val removed=before.keys.count{key->desired.live.none{it.key==key}}
-                    Text("적용 후 기록 "+desired.live.size+"개 · 이 기기에서 제거될 기록 "+removed+"개")
-                }else Text("합친 백업이 현재 저장 한도를 초과합니다. 기존 기록은 유지됩니다.")
+            if(value.conflicts.size>pageSize)Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                TextButton(onClick={conflictPage--},enabled=!locked&&conflictPage>0){Text("이전 충돌")}
+                TextButton(onClick={conflictPage++},enabled=!locked&&(conflictPage+1)*pageSize<value.conflicts.size,
+                    modifier=Modifier.testTag("runtime_sync_conflicts_next")){Text("다음 충돌")}
             }
-            SyncButton("확인한 변경 사항 적용","runtime_sync_apply",!locked&&allowed()&&ready&&runCatching{value.resolve(choices)}.isSuccess){
+            val ready=choices.size==value.conflicts.size
+            val desired=remember(value,choices,bulk){if(ready)runCatching{value.resolve(choices).also{
+                require(bulk||legacySyncFits(it))
+                changedSyncEntries(value.remote.bundle,it)
+            }}.getOrNull()else null}
+            if(ready){
+                if(desired!=null){
+                    val wanted=desired.live.map{it.key}.toSet()
+                    val removed=before.keys.count{it !in wanted}
+                    val uploads=changedSyncEntries(value.remote.bundle,desired).size
+                    Text("적용 후 기록 "+desired.live.size+"개 · 이 기기에서 제거될 기록 "+removed+"개")
+                    if(bulk)Text("서버에 전송할 변경 기록 "+uploads+"개")
+                }else Text("합친 백업이 현재 저장 한도를 초과하거나 일치하지 않습니다. 기존 기록은 유지됩니다.")
+            }
+            SyncButton("확인한 변경 사항 적용","runtime_sync_apply",!locked&&allowed()&&ready&&desired!=null){
                 applyDialog=true
             }
             SyncButton("미리보기 취소","runtime_sync_cancel",!locked){clearPreview()}
@@ -195,14 +232,17 @@ private fun syncDescription(entry:SyncEntry):String{
         confirmButton={TextButton(onClick={
             applyDialog=false
             val value=preview?:return@TextButton
-            val desired=runCatching{value.resolve(choices)}.getOrNull()?:return@TextButton
+            val selection=choices
             if(!allowed())return@TextButton
             run{
+                val desired=withContext(Dispatchers.Default){value.resolve(selection).also{require(bulk||legacySyncFits(it))}}
                 check(allowed()&&repo.localSyncSnapshot()==value.local)
                 val result=if(desired==value.remote.bundle){
                     val latest=client.status(access.uid);check(latest==value.remote.meta);latest
                 }else{
-                    val written=client.write(access.uid,value.remote.meta,desired)
+                    val written=if(bulk)client.writeBulk(access.uid,value.remote,desired,{allowed()&&"recordSyncV2" in latestAccount.features}){done,total->
+                        transfer=Triple(if(done==total)"변경분 전송 완료 · 최종 확인" else "변경분 전송",done,total)
+                    }else client.write(access.uid,value.remote.meta,desired)
                     check(allowed())
                     check(client.status(access.uid)==written)
                     written

@@ -258,7 +258,7 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         if(rows.isEmpty())return null
         val head=JSONObject(rows.single{it.id=="head"}.value)
         require(head.keys().asSequence().toSet()==setOf("schema","revision","epoch","chunks")&&head.getInt("schema")==1)
-        val count=head.getInt("chunks");require(count in 0..7&&rows.size==count+1)
+        val count=head.getInt("chunks");require(count in 0..((MAX_SYNC_ENTRIES+39)/40)&&rows.size==count+1)
         val marks=mutableMapOf<SyncKey,String>()
         for(i in 0 until count){
             val a=org.json.JSONArray(rows.single{it.id=="chunk-$i"}.value);require(a.length() in 1..40)

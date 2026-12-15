@@ -56,6 +56,16 @@
       "collectionGroup": "runtimeRecordBackups",
       "fieldPath": "ciphertext",
       "indexes": []
+    },
+    {
+      "collectionGroup": "runtimeSyncBackupParts",
+      "fieldPath": "ciphertext",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runtimeSyncDraftParts",
+      "fieldPath": "ciphertext",
+      "indexes": []
     }
   ]
 }

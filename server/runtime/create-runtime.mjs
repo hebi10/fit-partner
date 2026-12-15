@@ -36,6 +36,7 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
   const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
   if(features.recordSync===true&&!profile)fail(503,'profile_runtime_disabled');
   const records=features.recordSync===true?new RuntimeRecordSync(db,{...recordSync,clock}):null;
+  if(features.recordSyncV2===true&&!records)fail(503,'record_backup_disabled');
   let report=null,billingRefresh=null,plan=null,mealText=null;
   if(features.mealText===true){
     if(!profile)fail(503,'profile_runtime_disabled');
@@ -105,13 +106,21 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     if(request?.path?.startsWith('/v1/records/')){
       if(!records)fail(503,'record_backup_disabled');
       if(request.method!=='POST')fail(404,'unknown_route');
-      const uid=await gated('records')(request.headers),b=request.body;
+      const bulk=request.path.startsWith('/v1/records/v2/');
+      if(bulk&&features.recordSyncV2!==true)fail(503,'record_backup_v2_disabled');
+      const uid=await gated(bulk?'recordsBulk':'records')(request.headers),b=request.body;
       switch(request.path){
        case '/v1/records/status':if(!exact(b,[]))fail(400,'invalid_record_backup_request');return records.status(uid);
        case '/v1/records/consent':return records.consent(uid,b);
        case '/v1/records/read':if(!exact(b,[]))fail(400,'invalid_record_backup_request');return records.read(uid);
        case '/v1/records/write':return records.write(uid,b);
        case '/v1/records/erase':return records.erase(uid,b);
+       case '/v1/records/v2/manifest':if(!exact(b,[]))fail(400,'invalid_record_backup_request');return records.manifest(uid);
+       case '/v1/records/v2/page':return records.readPage(uid,b);
+       case '/v1/records/v2/begin':return records.beginPatch(uid,b);
+       case '/v1/records/v2/stage':return records.stagePatch(uid,b);
+       case '/v1/records/v2/commit':return records.commitPatch(uid,b);
+       case '/v1/records/v2/discard':return records.discardPatch(uid,b);
        default:fail(404,'unknown_route');
       }
     }

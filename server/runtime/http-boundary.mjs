@@ -11,6 +11,7 @@ const routes=new Map([
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',
  '/v1/challenge/week','/v1/challenge/consent','/v1/challenge/start','/v1/challenge/event','/v1/community-media/submit-summary',
  '/v1/records/status','/v1/records/consent','/v1/records/read','/v1/records/write','/v1/records/erase',
+ '/v1/records/v2/manifest','/v1/records/v2/page','/v1/records/v2/begin','/v1/records/v2/stage','/v1/records/v2/commit','/v1/records/v2/discard',
  '/v1/community-media/report','/v1/community-media/block','/v1/community-media/blocked','/v1/community-media/unblock','/v1/community-media/mine','/v1/community-media/react','/v1/community-media/role'].map(p=>[p,new Set(['POST'])])
 ]);
 const MAX_JSON=64*1024,MAX_UPLOAD=Math.ceil(MAX_IMAGE_BYTES/3)*4+8192,MAX_RESPONSE=MAX_UPLOAD;
@@ -66,7 +67,7 @@ export function createRuntimeHttpHandler({runtime,verifyIdentity,maxInflight=8}=
    const headers=safeCredentials(req);
    await verifyIdentity(headers);
    if(req.method==='GET'&&(req.headers['transfer-encoding']!==undefined||Number(req.headers['content-length']??0)>0))fail(400,'unexpected_body');
-   const body=req.method==='POST'?await readBody(req,req.url==='/v1/media/upload'?MAX_UPLOAD:req.url==='/v1/records/write'?SYNC_HTTP_LIMIT:MAX_JSON):undefined;
+   const body=req.method==='POST'?await readBody(req,req.url==='/v1/media/upload'?MAX_UPLOAD:['/v1/records/write','/v1/records/v2/stage'].includes(req.url)?SYNC_HTTP_LIMIT:MAX_JSON):undefined;
    const data=await runtime({method:req.method,path:req.url,headers,body});
    respond(res,200,data);
   }catch(e){
