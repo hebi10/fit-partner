@@ -5,7 +5,7 @@ import {SYNC_HTTP_LIMIT} from './record-sync.mjs';
 
 const routes=new Map([
  ['/v1/profile',new Set(['GET','POST'])],['/v1/account/status',new Set(['GET'])],['/v1/plans/current',new Set(['GET'])],['/v1/billing/config',new Set(['GET'])],
- ...['/v1/ai/plan','/v1/ai/report-selection','/v1/ai/local-report','/v1/ai/meal-text','/v1/ai/meal-photo','/v1/billing/refresh',
+ ...['/v1/privacy/export/profile','/v1/privacy/export/records/manifest','/v1/privacy/export/records/page','/v1/ai/plan','/v1/ai/report-selection','/v1/ai/local-report','/v1/ai/meal-text','/v1/ai/meal-photo','/v1/billing/refresh',
  '/v1/media/consent','/v1/media/upload','/v1/media/read','/v1/media/remove','/v1/media/list','/v1/media/memo',
  '/v1/community-media/consent','/v1/community-media/submit','/v1/community-media/review','/v1/community-media/review-read',
  '/v1/community-media/read','/v1/community-media/feed','/v1/community-media/queue','/v1/community-media/withdraw',

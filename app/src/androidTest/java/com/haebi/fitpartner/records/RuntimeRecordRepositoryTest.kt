@@ -73,6 +73,37 @@ class RuntimeRecordRepositoryTest{
         Unit
     }
 
+    @Test fun deviceExportIsOwnerScopedAndContainsOnlyUserRecords()=runBlocking{
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val a="fixture-export-"+UUID.randomUUID();val b="fixture-export-"+UUID.randomUUID()
+        var uid:String?=a;var allowed=true
+        val first=RuntimeRecordRepository(ctx,a,{uid},{allowed})
+        val second=RuntimeRecordRepository(ctx,b,{uid},{allowed})
+        val day=LocalDate.of(2026,12,10)
+        try{
+            first.saveCheckIn(null,DailyCheckIn(day,"Asia/Seoul",weightGrams=71000))
+            uid=b;second.saveCheckIn(null,DailyCheckIn(day,"Asia/Seoul",weightGrams=73000))
+            assertTrue(runCatching{first.exportDeviceRecords()}.isFailure)
+            uid=a
+            val bytes=first.exportDeviceRecords()
+            val json=org.json.JSONObject(bytes.toString(Charsets.UTF_8))
+            bytes.fill(0)
+            assertEquals("device-records",json.getString("scope"))
+            assertEquals(1,json.getInt("schema"))
+            val records=json.getJSONArray("records")
+            assertEquals(1,records.length())
+            val item=records.getJSONObject(0)
+            assertEquals("checkin",item.getString("kind"))
+            assertEquals(71000,item.getJSONObject("value").getInt("weight"))
+            assertFalse(json.toString().contains("73000"))
+            assertFalse(json.toString().contains(a))
+            assertFalse(json.toString().contains(accountHash(a)))
+            allowed=false;assertTrue(runCatching{first.exportDeviceRecords()}.isFailure)
+            allowed=true;assertEquals(1,org.json.JSONObject(first.exportDeviceRecords().toString(Charsets.UTF_8)).getJSONArray("records").length())
+        }finally{allowed=true;uid=a;first.purge();uid=b;second.purge()}
+        Unit
+    }
+
     @Test fun lostKeyAndTamperedCiphertextFailClosedButPurgeStillWorks()=runBlocking{
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val owner="fixture-tamper-"+UUID.randomUUID()

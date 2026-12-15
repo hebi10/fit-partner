@@ -64,6 +64,9 @@ function assertOwner(a,owner){
 function health(a){return a.active===true&&a.adultConfirmed===true&&a.termsAccepted===true&&a.privacyAccepted===true&&
  a.healthDataAccepted===true&&a.consentVersion==='v1'}
 function allowed(a,owner){assertOwner(a,owner);if(!health(a)||a.recordSyncConsent!==true)fail(403,'record_backup_consent_required')}
+// Explicit, fresh-authenticated export via the privacy runtime does not require backup
+// or AI consent. This cannot mutate, restore or re-enable synchronization.
+function exportAllowed(a,owner){assertOwner(a,owner);if(a.active!==true)fail(403,'account_required')}
 function data(s){return s.exists?s.data():null}
 function metadata(a,b,owner){
  assertOwner(a,owner);
@@ -82,8 +85,8 @@ const partId=i=>'part-'+String(i).padStart(2,'0');
 function expectMeta(input){
  if(!validInt(input.expectedAccountRevision,1)||!validInt(input.expectedRevision)||!validInt(input.expectedEpoch))fail(400,'invalid_record_backup_request');
 }
-function sameMeta(meta,input){
- if(!meta.consent)fail(403,'record_backup_consent_required');
+function sameMeta(meta,input,{exportOnly=false}={}){
+ if(!exportOnly&&!meta.consent)fail(403,'record_backup_consent_required');
  if(meta.accountRevision!==input.expectedAccountRevision||meta.revision!==input.expectedRevision||meta.epoch!==input.expectedEpoch)
   fail(409,'record_backup_changed');
 }
@@ -181,21 +184,25 @@ export class RuntimeRecordSync{
   if(checked.entries.length!==meta.count)fail(503,'record_backup_integrity');
   return checked.entries;
  }
- async manifest(uid){
+ async manifest(uid){return this.#manifest(uid,false)}
+ async exportManifest(uid){return this.#manifest(uid,true)}
+ async #manifest(uid,exportOnly){
   const {owner,a,b}=this.#refs(uid);
   return this.#db.runTransaction(async tx=>{
    const [x,y]=await Promise.all([tx.get(a),tx.get(b)]),account=data(x),backup=data(y);
-   allowed(account,owner);const meta=metadata(account,backup,owner);
+   (exportOnly?exportAllowed:allowed)(account,owner);const meta=metadata(account,backup,owner);
    return {...meta,pages:meta.exists?(backup.layout===2?backup.pages:1):0};
   });
  }
- async readPage(uid,input){
+ async readPage(uid,input){return this.#readPage(uid,input,false)}
+ async exportPage(uid,input){return this.#readPage(uid,input,true)}
+ async #readPage(uid,input,exportOnly){
   if(!exact(input,['expectedAccountRevision','expectedRevision','expectedEpoch','index'])||!validInt(input.index,0,BULK_SYNC_PARTS-1))fail(400,'invalid_record_backup_request');
   expectMeta(input);
   const {owner,a,b}=this.#refs(uid);
   const result=await this.#db.runTransaction(async tx=>{
    const [x,y]=await Promise.all([tx.get(a),tx.get(b)]),account=data(x),backup=data(y);
-   allowed(account,owner);const meta=metadata(account,backup,owner);sameMeta(meta,input);
+   (exportOnly?exportAllowed:allowed)(account,owner);const meta=metadata(account,backup,owner);sameMeta(meta,input,{exportOnly});
    const pages=meta.exists?(backup.layout===2?backup.pages:1):0;
    if(input.index>=pages)fail(404,'record_backup_page_not_found');
    let entries;
@@ -205,7 +212,7 @@ export class RuntimeRecordSync{
    }else entries=await this.#open(backup,v=>aad(owner,meta.revision,meta.epoch,v));
    return {...meta,index:input.index,pages,entries};
   });
-  sameMeta(await this.status(uid),input);return result;
+  sameMeta(exportOnly?await this.exportManifest(uid):await this.status(uid),input,{exportOnly});return result;
  }
  async beginPatch(uid,input){
   if(!exact(input,['expectedAccountRevision','expectedRevision','expectedEpoch','requestKey','parts','patchCount','targetCount'])||

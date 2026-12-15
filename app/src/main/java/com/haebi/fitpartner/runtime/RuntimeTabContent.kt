@@ -18,6 +18,7 @@ import com.haebi.fitpartner.community.RuntimeCommunityClient
 import com.haebi.fitpartner.community.RuntimeCommunityControls
 import com.haebi.fitpartner.community.RuntimeChallengeControls
 import com.haebi.fitpartner.community.RuntimeModerationControls
+import com.haebi.fitpartner.records.RuntimeRecordExportControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.records.RuntimeRecordSyncClient
@@ -127,7 +128,8 @@ private fun stateText(state:String)=when(state){
                 if(moderation!=null&&access!=null&&"mediaPublication" in account.features)key(access.uid,account.profileRevision){
                     RuntimeModerationControls(account,access,moderation,busy)
                 }
-                Text("전체 데이터 내보내기 및 계정 삭제 연동은 정식 서비스 활성화 전 검증이 필요합니다.")
+                if(access!=null)key(access.uid){ RuntimeRecordExportControls(access,busy) }
+                Text("서버 전체 데이터 내보내기 및 계정 삭제는 아직 제공하지 않습니다. 구독 해지는 Google Play에서 별도로 관리합니다.")
             }
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
