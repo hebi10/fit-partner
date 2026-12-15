@@ -33,10 +33,13 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     await limiter.check(uid,scope);
     return uid;
   };
+  const verifyRecent=createFirebaseIdentityVerifier({auth,appCheck,allowedAppIds,recentAuthMs:5*60*1000,clock});
   const profile=features.profile===true?createProfileRuntimeHandler({verifyIdentity:gated('profile'),profiles:new RuntimeAccountProfile(db,{clock})}):null;
   if(features.recordSync===true&&!profile)fail(503,'profile_runtime_disabled');
   const records=features.recordSync===true?new RuntimeRecordSync(db,{...recordSync,clock}):null;
   if(features.recordSyncV2===true&&!records)fail(503,'record_backup_disabled');
+  if(features.privacyExport===true&&(!records||!profile))fail(503,'privacy_export_dependencies_required');
+  const exportProfile=features.privacyExport===true?new RuntimeAccountProfile(db,{clock}):null;
   let report=null,billingRefresh=null,plan=null,mealText=null;
   if(features.mealText===true){
     if(!profile)fail(503,'profile_runtime_disabled');
@@ -77,6 +80,24 @@ export function createRuntime({auth,appCheck,db,allowedAppIds,features={},pricin
     }
   }else if(features.mediaPublication===true||features.mealPhoto===true)fail(503,'private_media_required');
   return async request=>{
+    if(request?.path?.startsWith('/v1/privacy/export/')){
+      if(!exportProfile)fail(503,'privacy_export_disabled');
+      if(request.method!=='POST')fail(404,'unknown_route');
+      const uid=await verifyRecent(request.headers);
+      await limiter.check(uid,'privacyExport');
+      const b=request.body;
+      switch(request.path){
+        case '/v1/privacy/export/profile':
+          if(!exact(b,[]))fail(400,'invalid_export_request');
+          return {schema:1,scope:'server-profile',...await exportProfile.get(uid)};
+        case '/v1/privacy/export/records/manifest':
+          if(!exact(b,[]))fail(400,'invalid_export_request');
+          return {schema:1,scope:'server-record-backup',...await records.exportManifest(uid)};
+        case '/v1/privacy/export/records/page':
+          return {schema:1,scope:'server-record-backup',...await records.exportPage(uid,b)};
+        default:fail(404,'unknown_route');
+      }
+    }
     if(request?.path==='/v1/account/status'){
       if(!profile)fail(503,'profile_runtime_disabled');
       if(request.method!=='GET')fail(404,'unknown_route');

@@ -12,7 +12,7 @@ assertDemoEnvironment();
 test('actual HTTP to Auth and Firestore emulator saves profiles, checks ownership and exposes no grant',{timeout:90000},async()=>{
  const app=initializeApp({projectId:DEMO_PROJECT},'runtime-http-profile-test'),db=getFirestore(app),auth=getAuth(app);
  const identity={auth,appCheck:{verifyToken:async token=>{assert.equal(token,'fixture-app-check');return {appId:'fixture-app'}}},allowedAppIds:['fixture-app']};
- const server=createRuntimeHttpServer({runtime:createRuntime({...identity,db,features:{profile:true}}),verifyIdentity:createFirebaseIdentityVerifier(identity)});
+ const server=createRuntimeHttpServer({runtime:createRuntime({...identity,db,features:{profile:true,recordSync:true,privacyExport:true},recordSync:{keyVersion:'fixture-http-export',readKey:async()=>Buffer.alloc(32,1)}}),verifyIdentity:createFirebaseIdentityVerifier(identity)});
  async function signup(name){
   const r=await fetch('http://'+process.env.FIREBASE_AUTH_EMULATOR_HOST+'/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-emulator-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:name+'@example.invalid',password:'SyntheticTestOnly-1234',returnSecureToken:true})});assert.equal(r.status,200);return (await r.json()).idToken;
  }
@@ -32,5 +32,11 @@ test('actual HTTP to Auth and Firestore emulator saves profiles, checks ownershi
   await call(a,'/v1/profile',{expectedRevision:0,profile},409);
   const status=await call(a,'/v1/account/status');assert.equal(status.registered,true);assert.equal(status.accountRevision,1);assert.equal(status.serviceState,'consent_required');assert.equal(status.features.billingRefresh,false);
   await call(a,'/v1/ai/report-selection',{},503);
+  // Actual Auth emulator auth_time and HTTP route, bounded owner-only read.
+  const exported=await call(a,'/v1/privacy/export/profile',{});assert.equal(exported.scope,'server-profile');assert.deepEqual(exported.profile,profile);
+  assert.deepEqual(await call(b,'/v1/privacy/export/profile',{}),{schema:1,scope:'server-profile',revision:0,profile:null});
+  const response=await fetch(base+'/v1/privacy/export/profile',{method:'POST',headers:{authorization:'Bearer '+a,'x-firebase-appcheck':'fixture-app-check','content-type':'application/json'},body:'{}'});
+  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
+  await call(a,'/v1/privacy/export/profile',{owner:'fixture-other'},400);
  }finally{await new Promise(resolve=>server.close(resolve));await db.terminate();await deleteApp(app);}
 });
