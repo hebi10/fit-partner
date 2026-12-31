@@ -122,8 +122,9 @@ class RuntimePlanScreenTest{
         val repo=RuntimeRecordRepository(InstrumentationRegistry.getInstrumentation().targetContext,uid,{uid},{true})
         val day=RuntimeWorkoutFixture.verified(previous)
         val clock=ClockReading(1000,"fixture-old-controller")
+        val saved=CachedWorkoutPlan(1,profile.timezone,RuntimeWorkoutFixture.plan(previous))
         val sessionId=runBlocking{
-            repo.cachePlan(CachedWorkoutPlan(1,profile.timezone,RuntimeWorkoutFixture.plan(previous)))
+            repo.cachePlan(saved)
             var row=repo.openGuidedSession(day,profile.timezone,clock)
             suspend fun act(action:SessionAction){row=repo.dispatchGuidedSession(day,row,action,clock).record}
             act(SessionAction.Start(false));act(SessionAction.WarmupDone);act(SessionAction.BeginSet(false))
@@ -131,6 +132,7 @@ class RuntimePlanScreenTest{
             row.value.state.sessionId
         }
         try{
+            assertEquals(saved,runBlocking{repo.cachedPlan()})
             val offline=home().copy(account=home().account.copy(aiConsent=false,features=emptySet(),serviceState="verification_required"),offline=true)
             compose.setContent{FitPartnerTheme{Surface(Modifier.fillMaxSize()){
                 Column(Modifier.verticalScroll(rememberScrollState())){
@@ -139,6 +141,7 @@ class RuntimePlanScreenTest{
             }}}
             ready("runtime_plan_resume_"+sessionId)
             compose.onNodeWithTag("runtime_plan_cached").assertExists()
+                .assertTextEquals("이 기기에 저장된 계획 · 새 AI 요청 없이 이용")
             compose.onNodeWithTag("runtime_plan_load").assertDoesNotExist()
             compose.onNodeWithTag("runtime_plan_generate").assertDoesNotExist()
             tap("runtime_plan_resume_"+sessionId)
