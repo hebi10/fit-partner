@@ -18,6 +18,9 @@ ns = "{http://schemas.android.com/apk/res/android}"
 assert {p.get(ns + "name") for p in manifest.findall("uses-permission")} == {"android.permission.INTERNET"}, "Only reviewed HTTPS network permission allowed"
 app = manifest.find("application")
 assert app is not None and app.get(ns + "allowBackup") == "false"
+assert app.get(ns + "fullBackupContent") == "@xml/backup_rules"
+legacy = ET.parse(root / "app/src/main/res/xml/backup_rules.xml").getroot()
+assert legacy.tag == "full-backup-content"
 assert app.get(ns + "dataExtractionRules") == "@xml/data_extraction_rules"
 # Some Android 12+ devices allow migration even when cloud backups are off.
 rules = ET.parse(root / "app/src/main/res/xml/data_extraction_rules.xml").getroot()
@@ -25,7 +28,7 @@ assert rules.tag == "data-extraction-rules"
 assert sorted(section.tag for section in rules) == ["cloud-backup", "device-transfer"]
 domains = {"root", "file", "database", "sharedpref", "external",
            "device_root", "device_file", "device_database", "device_sharedpref"}
-for section in rules:
+for section in [legacy, *rules]:
     assert len(section) == len(domains) and {node.get("domain") for node in section} == domains
     assert all(node.tag == "exclude" and node.get("path") == "." for node in section), section.tag
 assert app.get(ns + "usesCleartextTraffic") == "false"
