@@ -7,6 +7,12 @@
 - 만료된 분할 동기화 draft 정리: 내부 함수만 제공, 1회 최대 50개/각 32 parts, expiry 및 owner/id/index를 tx에서 재검증; 갱신/commit 중 경쟁과 타 계정/확정 backup 보존. 불일치 데이터는 삭제하지 않고 카운트로 보고. 주기적 실행·오류 격리/작업 관측은 배포 전 개발 및 승인 필요.
 - 계정 삭제: 본인 명시 확인·구독 별도 관리 인지·계정 revision과 idempotency key 기반 internal intake 준비. 이 단계는 삭제 요청 서비스 공개 아님. intake는 계정을 잠그거나 삭제하지 않는다. 미래 오케스트레이터가 검증된 계정을 fence하고 기존 처리 drain한 뒤 processing으로 전환했을 때만 프로필과 확정/임시 기록 및 하위 parts를 한 tx에서 삭제할 수 있는 별도 phase; 다른 소유자/불일치 조건에서는 실패. records_removed는 전체 삭제가 아니며 deleted=false. 외부 API·앱 삭제 버튼·유저 데이터 작업 및 운영 배포 없음.
 
+## 2026-12-31 설정 및 삭제 요청 보호
+
+- 설정에서 저장할 내용과 제외 항목을 먼저 확인한다. 내보낸 파일은 기기 기록 삭제 후에도 남으며 서버 백업, 사진, 계정과 구독은 별도로 관리한다. 계정 전환 시 이전 확인창과 처리 결과를 재사용하지 않는다.
+- 내부 모듈에서만 준비된 요청을 취소할 수 있다. 활성 계정과 소유자, 요청 ID를 같은 트랜잭션에서 대조한다. 취소 재시도는 같은 결과를 반환하며 처리 중인 요청은 취소할 수 없다. 새로 요청할 때는 최신 계정 버전과 새 요청 ID가 필요하다.
+- 프로필과 기록이 제거된 단계에서도 전체 삭제 완료를 표시하지 않는다. 공개 삭제·취소 API와 운영 작업은 제공하지 않는다. 중단 후 복귀와 이전 요청의 재전송은 합성 자료로 검사한다.
+
 ## 전체 계정 삭제/내보내기 후속 및 차단
 1. 인증: 사용자 재로그인(토큰 단순 갱신은 불충분), 앱·외부 삭제 요청 경로, 취소 불가 단계/중복/진행/재시도, durable worker/lease, 모든 route/Firestore transaction과 외부 호출 fence, 토큰 폐기 및 Auth 삭제 마지막 단계. 기존 앱/다른 기기 로컬 키·캐시 제거 검증.
 2. Firestore: owner 필드 또는 결정적 ID가 있는 accounts/profiles/recordBackups/drafts/parts, photos/photoQuota, publications/reactions/blocks/reports/audit, attendance/attempts, activePlans/plans/reports/AI requests. owner 없는 hash 기반 runtimeAiUsage/periods/days·communityPostDays·attendanceShares의 소유관계/역색인/기존 문서 마이그레이션 확정. 공유 게시글 반응 수 및 신고/감사 기록의 안전한 최소 보유/비식별 정책, 다른 사람의 데이터 보존.

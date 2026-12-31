@@ -4,6 +4,13 @@ import {BULK_SYNC_PARTS} from './record-sync.mjs';
 const row=s=>s.exists?s.data():null;
 const ownerPattern=/^[a-f0-9]{64}$/;
 const validTime=n=>validInt(n,1,Number.MAX_SAFE_INTEGER);
+function verifyIntake(r,owner){
+ if(r.owner!==owner||!requestKey(r.requestId)||!validInt(r.accountRevision,1)||!validTime(r.preparedAt)||
+    !['prepared','cancelled','processing','records_removed'].includes(r.state)||
+    (r.state==='cancelled'&&!validTime(r.cancelledAt))||
+    (r.state!=='cancelled'&&r.cancelledAt!==undefined)||
+    (r.state==='records_removed'&&!validTime(r.recordDataRemovedAt)))fail(503,'deletion_integrity_error');
+}
 
 /** Internal maintenance entry point. No HTTP route, no scheduler or credentials installed.
  * One bounded page per call. Expiration is rechecked in the transaction; a concurrently
@@ -59,26 +66,41 @@ export class RuntimeDeletionIntake{
   return this.#db.runTransaction(async tx=>{
    const [a,r]=await Promise.all([tx.get(aRef),tx.get(ref)]),account=row(a),prior=row(r);
    if(!account||account.ownerKey!==owner||account.active!==true||!validInt(account.revision,1))fail(403,'account_required');
-   if(prior){
-    if(prior.owner!==owner||prior.state!=='prepared'||!requestKey(prior.requestId)||
-       !validInt(prior.accountRevision,1)||!validTime(prior.preparedAt))fail(503,'deletion_integrity_error');
-    if(prior.requestId!==input.requestId||prior.accountRevision!==input.expectedAccountRevision)
+   if(account.revision!==input.expectedAccountRevision)fail(409,'account_revision_conflict');
+   if(prior)verifyIntake(prior,owner);
+   if(prior?.state==='cancelled'&&prior.requestId===input.requestId)fail(409,'deletion_request_cancelled');
+   if(prior&&prior.state!=='cancelled'){
+    if(prior.state!=='prepared'||prior.requestId!==input.requestId||prior.accountRevision!==input.expectedAccountRevision)
      fail(409,'deletion_request_conflict');
     return {state:'prepared',requestId:prior.requestId,preparedAt:prior.preparedAt,deleted:false};
    }
-   if(account.revision!==input.expectedAccountRevision)fail(409,'account_revision_conflict');
    const preparedAt=this.#clock();if(!validTime(preparedAt))fail(503,'invalid_clock');
    const prepared={owner,requestId:input.requestId,accountRevision:account.revision,state:'prepared',preparedAt};
    tx.set(ref,prepared);
    return {state:'prepared',requestId:prepared.requestId,preparedAt,deleted:false};
   });
  }
+ /** Only an unfenced preparation may be cancelled. Never unlock or restore a processing account. */
+ async cancel(uid,input){
+  if(!exact(input,['requestId'])||!requestKey(input.requestId))fail(400,'invalid_deletion_request');
+  const owner=ownerKey(uid),aRef=this.#db.doc('runtimeAccounts/'+owner),ref=this.#db.doc('runtimeDeletionIntakes/'+owner);
+  return this.#db.runTransaction(async tx=>{
+   const [a,r]=await Promise.all([tx.get(aRef),tx.get(ref)]),account=row(a),prior=row(r);
+   if(!account||account.ownerKey!==owner||account.active!==true||account.deletionRequestId||
+      !prior||prior.requestId!==input.requestId)fail(409,'deletion_not_cancellable');
+   verifyIntake(prior,owner);
+   if(prior.state==='cancelled')return {state:'cancelled',requestId:prior.requestId,deleted:false};
+   if(prior.state!=='prepared')fail(409,'deletion_not_cancellable');
+   const cancelledAt=this.#clock();if(!validTime(cancelledAt))fail(503,'invalid_clock');
+   tx.set(ref,{...prior,state:'cancelled',cancelledAt});
+   return {state:'cancelled',requestId:prior.requestId,deleted:false};
+  });
+ }
  async get(uid){
   const owner=ownerKey(uid),ref=this.#db.doc('runtimeDeletionIntakes/'+owner);
   const r=row(await ref.get());
   if(!r)return {state:'none',deleted:false};
-  if(r.owner!==owner||!['prepared','processing','records_removed'].includes(r.state)||!requestKey(r.requestId)||!validTime(r.preparedAt))
-   fail(503,'deletion_integrity_error');
+  verifyIntake(r,owner);
   return {state:r.state,requestId:r.requestId,preparedAt:r.preparedAt,deleted:false};
  }
 }
@@ -102,6 +124,7 @@ export async function removeLockedAccountRecordData(db,{uid,requestId,clock=()=>
   if(!account||account.ownerKey!==owner||account.active!==false||account.deletionRequestId!==requestId||
      !j||j.owner!==owner||j.requestId!==requestId||!['processing','records_removed'].includes(j.state))
    fail(409,'deletion_not_fenced');
+  verifyIntake(j,owner);
   if((p&&p.ownerKey!==owner)||(b&&b.owner!==owner)||(d&&d.owner!==owner))fail(503,'deletion_integrity_error');
   for(const parts of [backupParts,draftParts]){
    if(parts.size>BULK_SYNC_PARTS)fail(503,'deletion_integrity_error');

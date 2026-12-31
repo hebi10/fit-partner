@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFirebaseIdentityVerifier} from '../core/firebase-identity.mjs';
 import {createRuntime} from '../runtime/create-runtime.mjs';
-import {cleanupExpiredRecordDrafts} from '../runtime/privacy-lifecycle.mjs';
+import {cleanupExpiredRecordDrafts,RuntimeDeletionIntake} from '../runtime/privacy-lifecycle.mjs';
 import {accountStatus} from '../runtime/account-status.mjs';
 import {ownerKey} from '../runtime/runtime-contract.mjs';
 const now=Date.UTC(2026,11,15,0,0,0);
@@ -31,7 +31,44 @@ test('privacy routes remain disabled by default and deletion worker is never exp
  const runtime=createRuntime({...identity,db,features:{profile:true},clock:()=>now});
  await assert.rejects(runtime({path:'/v1/privacy/export/profile',method:'POST',headers,body:{}}),e=>e.code==='privacy_export_disabled');
  await assert.rejects(runtime({path:'/v1/privacy/delete',method:'POST',headers,body:{}}),e=>e.code==='unknown_route');
+ await assert.rejects(runtime({path:'/v1/privacy/delete/cancel',method:'POST',headers,body:{}}),e=>e.code==='unknown_route');
  assert.throws(()=>createRuntime({...identity,db,features:{profile:true,privacyExport:true}}),e=>e.code==='privacy_export_dependencies_required');
  assert.equal(accountStatus(null,ownerKey('fixture-owner'),{now,features:{profile:true}}).features.privacyExport,false);
  await assert.rejects(cleanupExpiredRecordDrafts(db,{limit:51,clock:()=>now}),e=>e.code==='invalid_cleanup_bounds');
+});
+
+test('only the same owner can cancel a pending intake, retries never report account deletion',async()=>{
+ const uid='fixture-owner',other='fixture-second',owner=ownerKey(uid);
+ const account='runtimeAccounts/'+owner,job='runtimeDeletionIntakes/'+owner;
+ const rows=new Map([uid,other].map(id=>['runtimeAccounts/'+ownerKey(id),{ownerKey:ownerKey(id),active:true,revision:1}]));
+ const db={
+  doc:path=>({path,get:async()=>({exists:rows.has(path),data:()=>rows.get(path)})}),
+  runTransaction:async work=>work({get:ref=>ref.get(),set:(ref,value)=>rows.set(ref.path,value)})
+ };
+ const input={requestId:'fixture-request-01',confirmation:'delete-account',expectedAccountRevision:1,subscriptionAcknowledged:true};
+ const cancel={requestId:input.requestId};
+ const intake=new RuntimeDeletionIntake(db,{clock:()=>now});
+ const prepared=await intake.prepare(uid,input);
+ assert.deepEqual(await intake.get(uid),prepared);
+ await assert.rejects(intake.cancel(other,cancel),e=>e.code==='deletion_not_cancellable');
+ await assert.rejects(intake.cancel(uid,{...cancel,uid:other}),e=>e.code==='invalid_deletion_request');
+ rows.set(account,{...rows.get(account),revision:2});
+ await assert.rejects(intake.prepare(uid,input),e=>e.code==='account_revision_conflict');
+ const cancelled={...cancel,state:'cancelled',deleted:false};
+ assert.deepEqual(await intake.cancel(uid,cancel),cancelled);
+ const resumed=new RuntimeDeletionIntake(db,{clock:()=>now+1});
+ assert.deepEqual(await resumed.cancel(uid,cancel),cancelled);
+ assert.deepEqual(await resumed.get(uid),{...cancelled,preparedAt:now});
+ await assert.rejects(resumed.prepare(uid,{...input,expectedAccountRevision:2}),e=>e.code==='deletion_request_cancelled');
+ const next={...input,expectedAccountRevision:2,requestId:'fixture-request-02'};
+ assert.equal((await resumed.prepare(uid,next)).state,'prepared');
+ await assert.rejects(resumed.cancel(uid,cancel),e=>e.code==='deletion_not_cancellable');
+ rows.set(job,{...rows.get(job),state:'processing'});
+ await assert.rejects(resumed.cancel(uid,{requestId:next.requestId}),e=>e.code==='deletion_not_cancellable');
+ assert.equal((await resumed.get(uid)).deleted,false);
+ rows.set(job,{...rows.get(job),state:'records_removed'});
+ await assert.rejects(resumed.get(uid),e=>e.code==='deletion_integrity_error');
+ rows.set(job,{...rows.get(job),recordDataRemovedAt:now+2});
+ assert.equal((await resumed.get(uid)).deleted,false);
+ assert.equal(rows.get(account).active,true);
 });

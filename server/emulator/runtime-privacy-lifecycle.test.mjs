@@ -89,6 +89,16 @@ test('fresh-auth server export, expired encrypted draft cleanup and fenced recor
   const input={requestId:id,expectedAccountRevision:revoked.accountRevision,confirmation:'delete-account',subscriptionAcknowledged:true};
   await reject(intake.prepare(a,{...input,subscriptionAcknowledged:false}),'invalid_deletion_request');
   await reject(intake.prepare(a,{...input,uid:b}),'invalid_deletion_request');
+  const firstRequest={...input,requestId:'fixture-cancelled-request'};
+  await intake.prepare(a,firstRequest);
+  const cancelInput={requestId:firstRequest.requestId};
+  await reject(intake.cancel(b,cancelInput),'deletion_not_cancellable');
+  const cancelled=await intake.cancel(a,cancelInput);
+  assert.deepEqual(cancelled,{...cancelInput,state:'cancelled',deleted:false});
+  assert.deepEqual(await new RuntimeDeletionIntake(db,{clock}).cancel(a,cancelInput),cancelled);
+  await reject(intake.prepare(a,firstRequest),'deletion_request_cancelled');
+  assert.equal((await profile(a).get()).exists,true);
+  assert.equal((await backup(a).get()).exists,true);
   const prepared=await intake.prepare(a,input);
   assert.deepEqual(prepared,{state:'prepared',requestId:id,preparedAt:now,deleted:false});
   assert.deepEqual(await intake.prepare(a,input),prepared);
@@ -101,6 +111,7 @@ test('fresh-auth server export, expired encrypted draft cleanup and fenced recor
   // Only synthetic test fixture simulates future trusted orchestrator's durable fence.
   await account(a).update({active:false,deletionRequestId:id});
   await job(a).update({state:'processing'});
+  await reject(intake.cancel(a,{requestId:id}),'deletion_not_cancellable');
   const forged=backup(a).collection('runtimeSyncBackupParts').doc('part-31');
   await forged.set({owner:ownerKey(b),index:31});
   await reject(removeLockedAccountRecordData(db,{uid:a,requestId:id,clock}),'deletion_integrity_error');

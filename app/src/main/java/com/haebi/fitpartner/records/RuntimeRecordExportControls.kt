@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import java.security.MessageDigest
@@ -73,6 +76,8 @@ import java.security.MessageDigest
                         }finally{buffer.fill(0);expected.fill(0)}
                         check(allowed())
                     }
+                    ensureActive()
+                    check(allowed())
                     completed=true
                     notice="기기 기록 JSON 파일을 저장했습니다. 선택한 위치에서 확인하세요."
                 }catch(e:CancellationException){throw e}
@@ -91,20 +96,23 @@ import java.security.MessageDigest
         }else if(uri!=null){
             // A stale result (e.g. process recreation) must not export under another account.
             notice="이전 저장 요청이 종료되었습니다. 선택한 위치의 빈 파일을 확인하고 다시 시도하세요."
+        }else if(requested){
+            notice="파일 저장을 취소했습니다. 기기 기록은 그대로 남아 있습니다."
         }
     }
     Text("기기 기록 내보내기",style=MaterialTheme.typography.titleLarge)
     Text("상태·식단·운동(진행 중 포함)·보고서 기록을 JSON으로 저장합니다. 서버 백업·프로필·사진·커뮤니티·캐시된 계획은 제외됩니다.")
     Text("내보낸 파일은 암호화되지 않습니다. 선택한 저장 위치의 제공자도 파일에 접근할 수 있습니다.")
-    OutlinedButton(onClick={confirm=true},enabled=!outerBusy&&!working&&!awaiting&&allowed(),
+    OutlinedButton(onClick={notice="";confirm=true},enabled=!outerBusy&&!working&&!awaiting&&allowed(),
         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_export_device_records")){
         Text("기기 기록 내보내기")
     }
     if(!latest.healthAllowed())Text("건강정보 처리 동의가 필요한 상태입니다.")
     if(working||awaiting)LinearProgressIndicator(Modifier.fillMaxWidth())
-    if(notice.isNotBlank())Text(notice,modifier=Modifier.testTag("runtime_export_notice"))
+    if(notice.isNotBlank())Text(notice,modifier=Modifier.testTag("runtime_export_notice").semantics{liveRegion=LiveRegionMode.Polite})
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("기기 기록 파일 저장")},
-        text={Text("민감한 건강정보가 들어 있는 평문 JSON 파일입니다. 직접 관리할 수 있는 위치에만 저장하세요. 이후 앱에서 기록을 삭제해도 이 파일은 남습니다.")},
+        text={Text("현재 계정의 이 기기 기록만 저장합니다. 서버 백업·프로필·사진·커뮤니티·캐시된 계획은 제외됩니다.\n\n민감한 건강정보가 들어 있는 평문 JSON 파일입니다. 직접 관리할 수 있는 위치에만 저장하세요. 이후 앱에서 기록을 삭제해도 이 파일은 남습니다.",
+            modifier=Modifier.testTag("runtime_export_scope"))},
         confirmButton={TextButton(onClick={
             confirm=false
             if(allowed()&&!latestBusy){
