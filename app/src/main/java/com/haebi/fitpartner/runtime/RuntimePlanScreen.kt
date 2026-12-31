@@ -94,16 +94,17 @@ private fun eligiblePlan(plan:RuntimeWorkoutPlan,home:RuntimeHome,catalog:Exerci
         check(authorized())
         val sessions=repo.unfinishedSessions()
         check(authorized())
-        unfinished=sessions
-        if(c?.releaseReady!=true){plan=null;return}
+        if(c?.releaseReady!=true){unfinished=sessions;plan=null;return}
         val cached=repo.cachedPlan()
         check(currentProfile())
         val validated=if(cached?.matches(account.profileRevision,zone)==true)
             runCatching{eligiblePlan(cached.plan,latestHome,c)}.getOrNull()else null
         if(cached!=null&&validated==null)repo.clearCachedPlan()
         check(currentProfile())
+        // Publish the plan and the resume action together after the last suspend point.
         plan=validated
         if(!loaded)fromCache=validated!=null
+        unfinished=sessions
     }
     LaunchedEffect(currentCatalog,loadingCatalog,account.profileRevision,zone,health,home.offline,outerBusy,reloadToken){
         if(loadingCatalog||outerBusy||working)return@LaunchedEffect
