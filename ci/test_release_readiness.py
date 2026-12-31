@@ -3,10 +3,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from release_readiness import inventory
+from release_readiness import inventory, main, summary
+from unittest.mock import patch
+from contextlib import redirect_stdout
+from io import StringIO
 
 
 class ReleaseReadinessTests(unittest.TestCase):
+    def test_report_only_retains_blocker_and_manual_requirements_without_granting_approval(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "summary.md"
+            result = inventory(folder)
+            result["staticBlockers"] = result["staticBlockers"][:1]
+            output = StringIO()
+            with patch("release_readiness.inventory", return_value=result), redirect_stdout(output), \
+                    patch("sys.argv", ["audit", "--report-only", "--summary", str(path)]):
+                self.assertEqual(main(), 0)
+            self.assertFalse(json.loads(output.getvalue())["releaseApproved"])
+            self.assertIn("정적 차단 1건", path.read_text())
+            self.assertIn("FP16", path.read_text())
+            with patch("release_readiness.inventory", return_value=result), redirect_stdout(StringIO()), \
+                    patch("sys.argv", ["audit"]):
+                self.assertEqual(main(), 2)
+
     def test_missing_configuration_cannot_be_approved(self):
         with tempfile.TemporaryDirectory() as d:
             result = inventory(d)
@@ -56,6 +75,8 @@ class ReleaseReadinessTests(unittest.TestCase):
                 p.write_text(content, encoding="utf-8")
             result = inventory(root)
             self.assertEqual(result["staticBlockers"], [])
+            self.assertIn("정적 차단 0건", summary(result))
+            self.assertIn("서명 및 출시 미승인", summary(result))
             self.assertEqual(result["status"], "manual_evidence_required")
             self.assertFalse(result["releaseApproved"])
 
