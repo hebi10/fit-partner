@@ -25,3 +25,10 @@
 ## 2026-12-10 audited lock stabilization
 - PR #28 all checks passed on e1d4c056e8b0cc79edc9db574a71703566785e45. Audit run 48450090365 artifact 16356165893 yielded the exact package-lock.json (315649 bytes, lockfileVersion 3, SHA-256 594ce915ae2b9118fda2150e19d552b5842ea6032942977fe89b440e8ffe5450, 675 resolved dependencies; all registry URLs and integrity fields checked). High/critical 0; moderate 13 remain. Copy preserved in project Drive. No claim of full security clearance.
 - Integrated verified main 00718b6bd480c19890ebb9622b2d2e374edd80b1 without conflicts. Track exact lock and use npm ci in server/Auth/audit jobs; verify unchanged lock and run audit on relevant main pushes. Re-run full affected checks before merge. Runtime deployment dependencies, Gradle verification and Room schema still separate gates.
+
+## 최종 후보의 저장소 호환성과 승인 확인
+
+- Android CI 수동 실행에서 `final_candidate`를 켜면 API 29와 36을 모두 검사합니다. 일반 PR은 API 36을 유지합니다. 두 기기에서 같은 합성 자료로 v1 테이블 재개방, 소유자별 삭제, 암호화 저장, 복원, 내보내기를 검증합니다. #47의 내보내기 검사가 아직 포함되지 않은 커밋은 후보 검증에서 차단됩니다.
+- 현재 체크인된 Room 스키마는 v1뿐입니다. 이번 테스트는 v1 테이블 구조를 직접 만들고 현재 Room에서 다시 여는 호환성 검사입니다. v2를 도입할 때 실제 앱과 같은 마이그레이션 설정을 테스트에 적용하고 변경 전후의 건수와 삭제 결과를 다시 확인합니다.
+- 후보 기기 결과물은 API, 커밋, 검증 건수와 기준 버전만 보존합니다. 실제 건강 기록이나 내보낸 본문을 로그와 보고서에 추가하지 않습니다.
+- FP-015 보고 성공은 목록 생성 결과입니다. 향후 서명 작업은 신뢰할 수 있는 main 실행의 판정 파일을 받아 `commit`이 승인 SHA 및 최신 main과 일치하고 정적 차단이 0건인지 먼저 확인해야 합니다. 같은 SHA의 두 API 검증 결과와 수동 증빙 항목별 승인도 모두 필요합니다. 별도 서명 승인이 없거나 증빙이 누락되면 키를 복원하기 전에 중단합니다. 현재 워크플로는 어떠한 서명이나 게시도 승인하지 않습니다.

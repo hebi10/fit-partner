@@ -13,4 +13,4 @@ for attempt in $(seq 1 30); do
   sleep 1
 done
 test "$ready" = true
-bash ci/run_gradle_with_backoff.sh :app:connectedDebugAndroidTest -PfpAuthEmulatorTest=true -Pandroid.testInstrumentationRunnerArguments.class=com.haebi.fitpartner.onboarding.FirebaseAuthEmulatorTest,com.haebi.fitpartner.runtime.RuntimeHttpEmulatorTest
+./gradlew --no-daemon :app:connectedDebugAndroidTest -PfpAuthEmulatorTest=true -Pandroid.testInstrumentationRunnerArguments.class=com.haebi.fitpartner.onboarding.FirebaseAuthEmulatorTest,com.haebi.fitpartner.runtime.RuntimeHttpEmulatorTest

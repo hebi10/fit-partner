@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      final_candidate:
+        description: 'Verify synthetic record compatibility and export on API 29 and 36'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +37,8 @@ jobs:
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: platform-tools platforms;android-36 build-tools;35.0.0
+      - name: Test candidate evidence checks
+        run: python3 -m unittest discover -s ci -p test_candidate_results.py
       - name: Compile, unit tests and Lint
         run: bash ci/run_gradle_with_backoff.sh :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
       - name: Verify reviewed Room schema baselines
@@ -54,7 +62,11 @@ jobs:
           retention-days: 7
 
   smoke:
-    name: Android API 36 navigation smoke
+    name: Android API ${{ matrix.api }} navigation smoke
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.final_candidate && '[29,36]' || '[36]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     needs: checks
@@ -81,14 +93,27 @@ jobs:
       - name: Instrumentation smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           script: bash ci/run_gradle_with_backoff.sh :app:connectedDebugAndroidTest
+      - name: Require candidate record checks
+        if: inputs.final_candidate
+        env:
+          TEST_API: ${{ matrix.api }}
+        run: python3 ci/check_candidate_results.py
+      - name: Upload candidate counts without record content
+        if: inputs.final_candidate
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        with:
+          name: record-checks-api-${{ matrix.api }}-${{ github.run_attempt }}
+          path: ci-results/candidate.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload smoke evidence
-        if: always()
+        if: always() && !inputs.final_candidate
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: foundation-smoke-${{ github.run_attempt }}

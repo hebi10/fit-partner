@@ -90,16 +90,32 @@ def inventory(root):
     }
 
 
+def summary(result):
+    blockers = result["staticBlockers"]
+    manual = result["manualEvidenceRequired"]
+    lines = ["## 출시 준비 점검", "", "**서명 및 출시 미승인**", "",
+             f"검사 커밋 `{result.get('commit') or '미확인'}`", "",
+             f"정적 차단 {len(blockers)}건"]
+    lines.extend(f"- `{b['code']}`" for b in blockers)
+    lines.extend(["", f"수동 증빙 필요 {len(manual)}건", ""])
+    lines.extend(f"- **{m['id']}** {m['required']}" for m in manual)
+    return "\n".join(lines) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--report-only", action="store_true", help="Produce evidence only, never approve a release.")
+    parser.add_argument("--summary", type=Path, help="Append a human-readable CI inventory.")
     args = parser.parse_args()
     result = inventory(args.root)
     try:
         result["commit"] = subprocess.check_output(["git", "-C", str(args.root), "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         result["commit"] = None
+    if args.summary:
+        with args.summary.open("a", encoding="utf-8") as stream:
+            stream.write(summary(result))
     print(json.dumps(result, indent=2, ensure_ascii=False))
     # No automated release approval. The strict command fails closed even if static gaps are absent.
     return 0 if args.report_only else 2

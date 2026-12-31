@@ -4,6 +4,8 @@ on:
     paths:
       - 'ci/release_readiness.py'
       - 'ci/test_release_readiness.py'
+      - 'ci/audit_summary.mjs'
+      - 'ci/test_audit_summary.mjs'
       - 'docs/FP15A_RELEASE_GATES.md'
       - 'server/package.json'
       - 'server/package-lock.json'
@@ -15,6 +17,7 @@ on:
       - 'ci/release_readiness.py'
       - 'ci/test_release_readiness.py'
       - 'ci/audit_summary.mjs'
+      - 'ci/test_audit_summary.mjs'
       - '.github/workflows/fp-015-release-audit.yml'
   workflow_dispatch:
 permissions:
@@ -34,9 +37,10 @@ jobs:
       - name: Test fail-closed readiness reporting
         run: python3 -m unittest discover -s ci -p test_release_readiness.py
       - name: Record current release blockers (not an approval)
+        shell: bash
         run: |
           mkdir -p ci-results
-          python3 ci/release_readiness.py --report-only | tee ci-results/release-readiness.json
+          python3 ci/release_readiness.py --report-only --summary "$GITHUB_STEP_SUMMARY" | tee ci-results/release-readiness.json
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         if: always()
         with:
@@ -54,6 +58,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24'
+      - name: Test clean, high-risk and invalid audit reports
+        run: node --test ci/test_audit_summary.mjs
       - name: Install exact audited dependency graph
         working-directory: server
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -66,8 +72,7 @@ jobs:
           mkdir -p ../ci-results
           status=0
           npm audit --audit-level=high --json > ../ci-results/npm-audit.json || status=$?
-          node ../ci/audit_summary.mjs ../ci-results/npm-audit.json
-          exit "$status"
+          node ../ci/audit_summary.mjs ../ci-results/npm-audit.json "$status" > ../ci-results/audit-summary.json
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         if: always()
         with:
@@ -75,4 +80,5 @@ jobs:
           path: |
             server/package-lock.json
             ci-results/npm-audit.json
+            ci-results/audit-summary.json
           retention-days: 7
