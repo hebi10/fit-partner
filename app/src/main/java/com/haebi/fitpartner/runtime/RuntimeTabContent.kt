@@ -18,6 +18,7 @@ import com.haebi.fitpartner.community.RuntimeCommunityClient
 import com.haebi.fitpartner.community.RuntimeCommunityControls
 import com.haebi.fitpartner.community.RuntimeChallengeControls
 import com.haebi.fitpartner.community.RuntimeModerationControls
+import com.haebi.fitpartner.records.RuntimeRecordExportControls
 import com.haebi.fitpartner.records.RuntimeRecordAccess
 import com.haebi.fitpartner.records.RuntimeRecordControls
 import com.haebi.fitpartner.records.RuntimeRecordSyncClient
@@ -117,7 +118,10 @@ private fun stateText(state:String)=when(state){
                 Text("사진 저장: "+if(account.photoConsent)"동의" else "미동의")
                 Button(onClick=onEdit,enabled=!busy&&!home.offline,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_edit_profile")){Text("프로필·선택 동의 변경")}
                 OutlinedButton(onClick=onLogout,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("runtime_logout")){Text("로그아웃")}
-                home.recordAccess?.let { RuntimeRecordControls(tab,it,profile.timezone,profile.consent.healthDataAccepted,busy) }
+                home.recordAccess?.let { access -> key(access.uid) {
+                    RuntimeRecordExportControls(access,busy)
+                    RuntimeRecordControls(tab,access,profile.timezone,profile.consent.healthDataAccepted,busy)
+                } }
                 val moderation=home.community
                 val access=home.recordAccess
                 val sync=home.sync
@@ -127,7 +131,9 @@ private fun stateText(state:String)=when(state){
                 if(moderation!=null&&access!=null&&"mediaPublication" in account.features)key(access.uid,account.profileRevision){
                     RuntimeModerationControls(account,access,moderation,busy)
                 }
-                Text("전체 데이터 내보내기 및 계정 삭제 연동은 정식 서비스 활성화 전 검증이 필요합니다.")
+                Text("계정과 구독",style=MaterialTheme.typography.titleMedium)
+                Text("서버 전체 데이터 내보내기와 계정 삭제는 아직 지원하지 않습니다. 기기 기록이나 서버 백업을 삭제해도 계정과 사진은 남습니다.")
+                Text("기록 삭제로 구독이 해지되지는 않습니다. 구독은 Google Play의 정기 결제에서 별도로 관리하세요.")
             }
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())

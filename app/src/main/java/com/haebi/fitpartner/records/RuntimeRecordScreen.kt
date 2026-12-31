@@ -50,6 +50,7 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     var confirmPurge by remember{mutableStateOf(false)}
     var purging by remember{mutableStateOf(false)}
     var result by remember{mutableStateOf("")}
+    fun canPurge()=!purging&&!outerBusy&&access.currentUid()==access.uid
     if(tab==AppTab.STATUS||tab==AppTab.WORKOUT){
         if(!allowed)Text("건강정보 처리 동의 후 기록을 작성하고 조회할 수 있습니다.")
         if(tab==AppTab.STATUS){
@@ -64,13 +65,19 @@ private fun mealLabel(type:MealType)=when(type){MealType.BREAKFAST->"아침";Mea
     if(tab==AppTab.SETTINGS){
         Text("이 기기의 운동·건강·식단 기록",style=MaterialTheme.typography.titleMedium)
         Text("서버 백업으로 동기화하지 않은 로컬 기록은 앱 삭제 또는 기기 키 손실 시 복구할 수 없습니다.")
-        RecordButton("이 계정의 로컬 기록 전체 삭제","runtime_records_purge",!purging&&!outerBusy){confirmPurge=true}
+        RecordButton("이 계정의 로컬 기록 전체 삭제","runtime_records_purge",canPurge()){
+            if(canPurge()){result="";confirmPurge=true}
+        }
         if(purging)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(result.isNotEmpty())Text(result)
     }
     if(confirmPurge)AlertDialog(onDismissRequest={confirmPurge=false},
-        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록, 저장 보고서와 운동 계획을 모두 삭제합니다. 다른 계정, 서버 백업·프로필·사진 및 로그인 상태는 삭제하지 않습니다. 서버 백업이 없다면 복구할 수 없습니다.")},
-        confirmButton={TextButton(onClick={confirmPurge=false;purging=true;result="";scope.launch{
+        title={Text("로컬 기록 전체 삭제")},text={Text("현재 계정의 이 기기 운동·신체·식단 기록, 저장 보고서와 운동 계획을 삭제합니다. 서버 백업이 없으면 복구할 수 없습니다.\n\n다른 계정, 서버 백업·프로필·사진, 내보낸 파일과 로그인 상태는 유지됩니다. 구독은 해지되지 않습니다.",
+            modifier=Modifier.testTag("runtime_purge_scope"))},
+        confirmButton={TextButton(enabled=canPurge(),modifier=Modifier.testTag("runtime_confirm_local_purge"),onClick={
+            confirmPurge=false
+            if(!canPurge())return@TextButton
+            purging=true;result="";scope.launch{
             try{repo.purge();result="이 계정의 로컬 기록 삭제를 확인했습니다."}
             catch(e:CancellationException){throw e}catch(_:Exception){result="삭제를 확인할 수 없습니다. 다시 시도해 주세요."}
             finally{purging=false}

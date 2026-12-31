@@ -206,6 +206,20 @@ internal class RuntimeRecordRepository(context:Context,private val uid:String,pr
         dao.purge(owner)
         check(dao.count(owner)==0)
     }
+    /** User-requested device-only export. Includes unfinished sessions, excludes sync metadata
+     * and cached plans. No server call or paid entitlement; ownership and health-read guard remain.
+     */
+    suspend fun exportDeviceRecords():ByteArray=operation(true){dao->
+        val records=org.json.JSONArray()
+        all(dao).filter{it.kind in setOf("checkin","meal","workout","session","report-selection","report-archive")}
+            .sortedWith(compareBy<Entry>{it.kind}.thenBy{it.id}).forEach{entry->
+                records.put(JSONObject().put("kind",entry.kind).put("id",entry.id)
+                    .put("value",JSONObject(entry.value)))
+            }
+        JSONObject().put("schema",1).put("scope","device-records")
+            .put("exportedAt",java.time.Instant.now().toString()).put("records",records)
+            .toString().toByteArray(Charsets.UTF_8)
+    }
     suspend fun overview(day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview=operation(true){dao->overviewOf(all(dao),day,period,asOf)}
     private fun overviewOf(entries:List<Entry>,day:LocalDate,period:ReportPeriod,asOf:LocalDate):RecordOverview{
         require(!day.isAfter(asOf))
